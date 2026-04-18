@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="TinyAgent.Core/TinyAgent.Core.csproj" />
+  <Project Path="TinyAgent.Tests/TinyAgent.Tests.csproj" />
+</Solution>
