@@ -13,7 +13,7 @@ internal enum State
     Panic,
 }
 
-internal enum Trigger
+public enum Trigger
 {
     Submit,
     Command,
@@ -26,7 +26,12 @@ internal enum Trigger
 
 internal sealed class TransitionException(State currentState, Trigger trigger) : Exception($"Unexpected transition from {currentState} on trigger {trigger}");
 
-internal sealed class Agent
+public interface IAgent
+{
+    public void Transition(Trigger trigger);
+}
+
+internal sealed class Agent : IAgent
 {
     private State _currentState = State.Idle;
     private readonly Dictionary<(State, Trigger), State> _transitions = new()

@@ -1,4 +1,7 @@
-﻿namespace TinyAgent.Core;
+﻿using System.Runtime.CompilerServices;
+
+[assembly: InternalsVisibleTo("TinyAgent.Tests")]
+namespace TinyAgent.Core;
 
 class Program
 {
