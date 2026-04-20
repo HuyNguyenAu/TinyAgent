@@ -2,250 +2,189 @@
 
 public enum State
 {
-    /// <summary>
-    /// Initial state; system is waiting for user interaction. 
-    /// </summary>
     Idle,
-    /// <summary>
-    /// Analyzing the user input to determine the execution path.
-    /// </summary>
     ParseInput,
-    /// <summary>
-    /// Executing a direct CLI tool.
-    /// </summary>
     ExecuteCommand,
-    /// <summary>
-    /// The LLM Inference Engine is generating a response.
-    /// </summary>
     Generate,
-    /// <summary>
-    /// Pausing generation to call an external extension or tool.
-    /// </summary>
     InvokeExtension,
-    /// <summary>
-    /// Managing failures using simple or extended retry logic.
-    /// </summary>
     HandleError,
-    /// <summary>
-    /// Releasing resources and preparing for the next request.
-    /// </summary>
     CleanUp,
-    /// <summary>
-    /// Terminal state reached after a critical, unrecoverable failure.
-    /// </summary>
     Panic
 }
 
-public enum Trigger
+public sealed class TransitionException(State currentState, string type, string[] expectedTypes)
+    : Exception($"Failed to transition from state {currentState} with message {type}. Expected message {string.Join(" or ", expectedTypes)}");
+public sealed class TriggerException(State currentState, IMessage message, Exception? inner = null)
+    : Exception($"Failed to process message {message.GetType().Name} in state {currentState}", inner);
+
+public interface IMessage
 {
-    /// <summary>
-    /// Input has been received from the user.
-    /// </summary>
-    Input,
-    /// <summary>
-    /// Input analysis confirms the request is a CLI command to be executed directly.
-    /// </summary>
-    IsCliCommand,
-    /// <summary>
-    /// Input analysis confirms the request is a prompt for the generator.
-    /// </summary>
-    IsPrompt,
-    /// <summary>
-    /// The generator requires external data or a tool execution.
-    /// </summary>
-    ExtensionCall,
-    /// <summary>
-    /// The external extension has returned its result to the generator.
-    /// </summary>
-    ExtensionResult,
-    /// <summary>
-    /// The inference process is complete and the final output is ready.
-    /// </summary>
-    FinalOutput,
-    /// <summary>
-    /// The active process completed successfully.
-    /// </summary>
-    Success,
-    /// <summary>
-    /// A non-terminal error was encountered during processing.
-    /// </summary>
-    Fail,
-    /// <summary>
-    /// User or system instruction to attempt the operation again after a failure.
-    /// </summary>
-    Retry,
-    /// <summary>
-    /// Instruction to stop processing and move to cleanup after a failure.
-    /// </summary>
-    Abort,
-    /// <summary>
-    /// Standard reset signal to return the system to the Idle state.
-    /// </summary>
-    Reset,
-    /// <summary>
-    /// An unrecoverable error has occurred that requires manual intervention.
-    /// </summary>
-    Critical
+    public string Type { get; }
 }
 
-public sealed class TransitionException(State currentState, Trigger trigger) : Exception($"Invalid trigger {trigger} in state {currentState}");
-
-public sealed class TriggerException : Exception
+public abstract record Message : IMessage
 {
-    public TriggerException(State currentState, Trigger trigger) : base($"Trigger {trigger} did not cause a state transition from {currentState}")
-    {
-    }
-
-    public TriggerException(State currentState, Trigger trigger, Exception innerException) : base($"Failed to process trigger {trigger} in state {currentState}", innerException)
-    {
-    }
+    public string Type => GetType().Name;
 }
+
+public record InputReceived(string Content) : Message;
+public record CliCommandReceived(string Command, string[] Args) : Message;
+public record PromptReceived(string Content) : Message;
+public record ExtensionCall(string ToolName, string Arguments) : Message;
+public record ExtensionResult(string Content) : Message;
+public record FinalOutput(string Content) : Message;
+public record OperationSucceeded() : Message;
+public record OperationFailed(string Reason, Exception? Exception = null) : Message;
+public record RetryRequested() : Message;
+public record AbortRequested() : Message;
+public record ResetRequested() : Message;
+public record CriticalFailure(string Reason, Exception Exception) : Message;
 
 public interface IState
 {
     public State Identity { get; }
 
-    IState Transition(Trigger trigger);
+    IState Transition(IMessage message);
 }
 
-public class IdleState : IState
+public sealed class IdleState : IState
 {
     public State Identity => State.Idle;
 
-    public IState Transition(Trigger trigger)
+    public IState Transition(IMessage message)
     {
-        if (trigger == Trigger.Input)
+        if (message is InputReceived)
         {
             return new ParseInputState();
         }
 
-        throw new TransitionException(Identity, trigger);
+        throw new TransitionException(Identity, message.Type, [nameof(CliCommandReceived)]);
     }
 }
 
-public class ParseInputState : IState
+public sealed class ParseInputState() : IState
 {
     public State Identity => State.ParseInput;
 
-    public IState Transition(Trigger trigger)
+    public IState Transition(IMessage message)
     {
-        if (trigger == Trigger.IsCliCommand)
+        if (message is CliCommandReceived)
         {
             return new ExecuteCommandState();
         }
-        else if (trigger == Trigger.IsPrompt)
+        else if (message is PromptReceived)
         {
             return new GenerateState();
         }
 
-        throw new TransitionException(Identity, trigger);
+        throw new TransitionException(Identity, message.Type, [nameof(CliCommandReceived), nameof(PromptReceived)]);
     }
 }
 
-public class ExecuteCommandState : IState
+public sealed class ExecuteCommandState : IState
 {
     public State Identity => State.ExecuteCommand;
 
-    public IState Transition(Trigger trigger)
+    public IState Transition(IMessage message)
     {
-        if (trigger == Trigger.Success)
+        if (message is OperationSucceeded)
         {
             return new CleanUpState();
         }
-        else if (trigger == Trigger.Fail)
+        else if (message is OperationFailed)
         {
             return new HandleErrorState();
         }
 
-        throw new TransitionException(Identity, trigger);
+        throw new TransitionException(Identity, message.Type, [nameof(OperationSucceeded), nameof(OperationFailed)]);
     }
 }
 
-public class GenerateState : IState
+public sealed class GenerateState : IState
 {
     public State Identity => State.Generate;
 
-    public IState Transition(Trigger trigger)
+    public IState Transition(IMessage message)
     {
-        if (trigger == Trigger.ExtensionCall)
+        if (message is ExtensionCall)
         {
             return new InvokeExtensionState();
         }
-        else if (trigger == Trigger.FinalOutput)
+        else if (message is FinalOutput)
         {
             return new CleanUpState();
         }
-        else if (trigger == Trigger.Fail)
+        else if (message is OperationFailed)
         {
             return new HandleErrorState();
         }
 
-        throw new TransitionException(Identity, trigger);
+        throw new TransitionException(Identity, message.Type, [nameof(ExtensionCall), nameof(FinalOutput), nameof(OperationFailed)]);
     }
 }
 
-public class InvokeExtensionState : IState
+public sealed class InvokeExtensionState : IState
 {
     public State Identity => State.InvokeExtension;
 
-    public IState Transition(Trigger trigger)
+    public IState Transition(IMessage message)
     {
-        if (trigger == Trigger.ExtensionResult)
+        if (message is ExtensionResult)
         {
             return new GenerateState();
         }
-        else if (trigger == Trigger.Fail)
+        else if (message is OperationFailed)
         {
             return new HandleErrorState();
         }
 
-        throw new TransitionException(Identity, trigger);
+        throw new TransitionException(Identity, message.Type, [nameof(ExtensionResult), nameof(OperationFailed)]);
     }
 }
 
-public class HandleErrorState : IState
+public sealed class HandleErrorState : IState
 {
     public State Identity => State.HandleError;
 
-    public IState Transition(Trigger trigger)
+    public IState Transition(IMessage message)
     {
-        if (trigger == Trigger.Retry)
+        if (message is RetryRequested)
         {
             return new GenerateState();
         }
-        else if (trigger == Trigger.Abort)
+        else if (message is AbortRequested)
         {
             return new CleanUpState();
         }
 
-        throw new TransitionException(Identity, trigger);
+        throw new TransitionException(Identity, message.Type, [nameof(RetryRequested), nameof(AbortRequested)]);
     }
 }
 
-public class CleanUpState : IState
+public sealed class CleanUpState : IState
 {
     public State Identity => State.CleanUp;
 
-    public IState Transition(Trigger trigger)
+    public IState Transition(IMessage message)
     {
-        if (trigger == Trigger.Reset)
+        if (message is ResetRequested)
         {
             return new IdleState();
         }
-        else if (trigger == Trigger.Critical)
+        else if (message is CriticalFailure)
         {
             return new PanicState();
         }
 
-        throw new TransitionException(Identity, trigger);
+        throw new TransitionException(Identity, message.Type, [nameof(ResetRequested), nameof(CriticalFailure)]);
     }
 }
 
-public class PanicState : IState
+public sealed class PanicState : IState
 {
     public State Identity => State.Panic;
 
-    public IState Transition(Trigger trigger)
+    public IState Transition(IMessage message)
     {
         return this; // Terminal state, no transitions allowed.
     }
@@ -253,35 +192,31 @@ public class PanicState : IState
 
 public interface IAgent
 {
-    public void Trigger(Trigger trigger);
+    public IState CurrentState { get; }
+
+    public void Trigger(IMessage message);
 }
 
 internal sealed class Agent : IAgent
 {
     public IState CurrentState { get; private set; } = new IdleState();
 
-    public void Trigger(Trigger trigger)
+    public void Trigger(IMessage message)
     {
-        IState nextState;
-
         try
         {
-            nextState = CurrentState.Transition(trigger);
-        }
-        catch (TransitionException)
-        {
-            throw;
+            var nextState = CurrentState.Transition(message);
+
+            if (nextState == CurrentState && CurrentState.Identity != State.Panic)
+            {
+                throw new TriggerException(CurrentState.Identity, message);
+            }
+
+            CurrentState = nextState;
         }
         catch (Exception e)
         {
-            throw new TriggerException(CurrentState.Identity, trigger, e);
+            throw new TriggerException(CurrentState.Identity, message, e);
         }
-
-        if (nextState == CurrentState)
-        {
-            throw new TriggerException(CurrentState.Identity, trigger);
-        }
-
-        CurrentState = nextState;
     }
 }

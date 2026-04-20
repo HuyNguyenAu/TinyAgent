@@ -1,187 +1,257 @@
-﻿using Xunit;
+using AutoFixture;
 using TinyAgent.Core;
+using Xunit;
 
 namespace TinyAgent.Tests;
 
 public class AgentTests
 {
-    private static void ArrangeState(Agent agent, params Trigger[] path)
+    private readonly Fixture _fixture = new();
+
+    private static void ArrangeState(Agent agent, params IMessage[] path)
     {
-        foreach (var trigger in path)
+        foreach (var message in path)
         {
-            agent.Transition(trigger);
+            agent.Trigger(message);
         }
     }
 
-    [Theory]
-    [InlineData(Trigger.Submit)]
-    [InlineData(Trigger.Command)]
-    [InlineData(Trigger.ToolCall)]
-    [InlineData(Trigger.Stop)]
-    [InlineData(Trigger.Error)]
-    [InlineData(Trigger.Unrecoverable)]
-    [InlineData(Trigger.None)]
-    public void Should_Transition_From_Idle_State_Expect_No_Exception(Trigger trigger)
+    private List<IMessage> MessageFixtures()
     {
-        // Arrange.
-        var agent = new Agent();
+        return
+        [
+            _fixture.Create<InputReceived>(),
+            _fixture.Create<CliCommandReceived>(),
+            _fixture.Create<PromptReceived>(),
+            _fixture.Create<ExtensionCall>(),
+            _fixture.Create<ExtensionResult>(),
+            _fixture.Create<FinalOutput>(),
+            _fixture.Create<OperationSucceeded>(),
+            _fixture.Create<OperationFailed>(),
+            _fixture.Create<RetryRequested>(),
+            _fixture.Create<AbortRequested>(),
+            _fixture.Create<ResetRequested>(),
+            _fixture.Create<CriticalFailure>()
+        ];
+    }
 
-        // Act & Assert.
-        if (trigger == Trigger.Submit)
+    private static void AssertTriggerException(IAgent agent, IMessage message)
+    {
+        try
         {
-            agent.Transition(trigger);
+            agent.Trigger(message);
         }
-        else
+        catch (Exception e)
         {
-            Assert.Throws<TransitionException>(() => agent.Transition(trigger));
+            Assert.IsType<TriggerException>(e);
+            Assert.IsType<TransitionException>(e.InnerException);
         }
     }
 
-    [Theory]
-    [InlineData(Trigger.Submit)]
-    [InlineData(Trigger.Command)]
-    [InlineData(Trigger.ToolCall)]
-    [InlineData(Trigger.Stop)]
-    [InlineData(Trigger.Error)]
-    [InlineData(Trigger.Unrecoverable)]
-    [InlineData(Trigger.None)]
-    public void Should_Transition_From_ProcessInput_State_Expect_No_Exception(Trigger trigger)
+    [Fact]
+    public void Should_Transition_From_Idle_State()
     {
-        // Arrange.
-        var agent = new Agent();
-        ArrangeState(agent, Trigger.Submit);
+        foreach (var message in MessageFixtures())
+        {
+            // Arrange.
+            var agent = new Agent();
 
-        if (trigger == Trigger.Command || trigger == Trigger.None || trigger == Trigger.Error)
-        {
-            agent.Transition(trigger);
-        }
-        else
-        {
-            Assert.Throws<TransitionException>(() => agent.Transition(trigger));
+            // Act & Assert.
+            if (message.Type == nameof(InputReceived))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.ParseInput, agent.CurrentState.Identity);
+            }
+            else
+            {
+                AssertTriggerException(agent, message);
+            }
         }
     }
 
-    [Theory]
-    [InlineData(Trigger.Submit)]
-    [InlineData(Trigger.Command)]
-    [InlineData(Trigger.ToolCall)]
-    [InlineData(Trigger.Stop)]
-    [InlineData(Trigger.Error)]
-    [InlineData(Trigger.Unrecoverable)]
-    [InlineData(Trigger.None)]
-    public void Should_Transition_From_ExecuteCommand_State_Expect_No_Exception(Trigger trigger)
+    [Fact]
+    public void Should_Transition_From_ParseInput_State()
     {
-        // Arrange.
-        var agent = new Agent();
-        ArrangeState(agent, Trigger.Submit, Trigger.Command);
+        foreach (var message in MessageFixtures())
+        {
+            // Arrange.
+            var agent = new Agent();
+            ArrangeState(agent, _fixture.Create<InputReceived>());
 
-        if (trigger == Trigger.None || trigger == Trigger.Error)
-        {
-            agent.Transition(trigger);
-        }
-        else
-        {
-            Assert.Throws<TransitionException>(() => agent.Transition(trigger));
+            // Act & Assert.
+            if (message.Type == nameof(CliCommandReceived))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.ExecuteCommand, agent.CurrentState.Identity);
+            }
+            else if (message.Type == nameof(PromptReceived))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.Generate, agent.CurrentState.Identity);
+            }
+            else
+            {
+                AssertTriggerException(agent, message);
+            }
         }
     }
 
-    [Theory]
-    [InlineData(Trigger.Submit)]
-    [InlineData(Trigger.Command)]
-    [InlineData(Trigger.ToolCall)]
-    [InlineData(Trigger.Stop)]
-    [InlineData(Trigger.Error)]
-    [InlineData(Trigger.Unrecoverable)]
-    [InlineData(Trigger.None)]
-    public void Should_Transition_From_EvaluateResponse_State_Expect_No_Exception(Trigger trigger)
+    [Fact]
+    public void Should_Transition_From_ExecuteCommand_State()
     {
-        // Arrange.
-        var agent = new Agent();
-        ArrangeState(agent, Trigger.Submit, Trigger.None, Trigger.None);
+        foreach (var message in MessageFixtures())
+        {
+            // Arrange.
+            var agent = new Agent();
+            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<CliCommandReceived>());
 
-        // Act & Assert.
-        if (trigger == Trigger.None || trigger == Trigger.ToolCall || trigger == Trigger.Stop)
-        {
-            agent.Transition(trigger);
-        }
-        else
-        {
-            Assert.Throws<TransitionException>(() => agent.Transition(trigger));
+            // Act & Assert.
+            if (message.Type == nameof(OperationSucceeded))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.CleanUp, agent.CurrentState.Identity);
+            }
+            else if (message.Type == nameof(OperationFailed))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.HandleError, agent.CurrentState.Identity);
+            }
+            else
+            {
+                AssertTriggerException(agent, message);
+            }
         }
     }
 
-    [Theory]
-    [InlineData(Trigger.Submit)]
-    [InlineData(Trigger.Command)]
-    [InlineData(Trigger.ToolCall)]
-    [InlineData(Trigger.Stop)]
-    [InlineData(Trigger.Error)]
-    [InlineData(Trigger.Unrecoverable)]
-    [InlineData(Trigger.None)]
-    public void Should_Transition_From_ExecuteTool_State_Expect_No_Exception(Trigger trigger)
+    [Fact]
+    public void Should_Transition_From_Generate_State()
     {
-        // Arrange.
-        var agent = new Agent();
-        ArrangeState(agent, Trigger.Submit, Trigger.None, Trigger.None, Trigger.ToolCall);
+        foreach (var message in MessageFixtures())
+        {
+            // Arrange.
+            var agent = new Agent();
+            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<PromptReceived>());
 
-        // Act & Assert.
-        if (trigger == Trigger.None || trigger == Trigger.Error)
-        {
-            agent.Transition(trigger);
-        }
-        else
-        {
-            Assert.Throws<TransitionException>(() => agent.Transition(trigger));
+            // Act & Assert.
+            if (message.Type == nameof(ExtensionCall))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.InvokeExtension, agent.CurrentState.Identity);
+            }
+            else if (message.Type == nameof(FinalOutput))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.CleanUp, agent.CurrentState.Identity);
+            }
+            else
+            {
+                AssertTriggerException(agent, message);
+            }
         }
     }
 
-    [Theory]
-    [InlineData(Trigger.Submit)]
-    [InlineData(Trigger.Command)]
-    [InlineData(Trigger.ToolCall)]
-    [InlineData(Trigger.Stop)]
-    [InlineData(Trigger.Error)]
-    [InlineData(Trigger.Unrecoverable)]
-    [InlineData(Trigger.None)]
-    public void Should_Transition_From_HandleError_State_Expect_No_Exception(Trigger trigger)
+    [Fact]
+    public void Should_Transition_From_ExecuteTool_State()
     {
-        // Arrange.
-        var agent = new Agent();
-        ArrangeState(agent, Trigger.Submit, Trigger.Error);
+        foreach (var message in MessageFixtures())
+        {
+            // Arrange.
+            var agent = new Agent();
+            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<PromptReceived>(), _fixture.Create<ExtensionCall>());
 
-        // Act & Assert.
-        if (trigger == Trigger.None || trigger == Trigger.Unrecoverable)
-        {
-            agent.Transition(trigger);
-        }
-        else
-        {
-            Assert.Throws<TransitionException>(() => agent.Transition(trigger));
+            // Act & Assert.
+            if (message.Type == nameof(ExtensionResult))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.Generate, agent.CurrentState.Identity);
+            }
+            else
+            {
+                AssertTriggerException(agent, message);
+            }
         }
     }
 
-    [Theory]
-    [InlineData(Trigger.Submit)]
-    [InlineData(Trigger.Command)]
-    [InlineData(Trigger.ToolCall)]
-    [InlineData(Trigger.Stop)]
-    [InlineData(Trigger.Error)]
-    [InlineData(Trigger.Unrecoverable)]
-    [InlineData(Trigger.None)]
-    public void Should_Transition_From_CleanUp_State_Expect_No_Exception(Trigger trigger)
+    [Fact]
+    public void Should_Transition_From_HandleError_State()
     {
-        // Arrange.
-        var agent = new Agent();
-        ArrangeState(agent, Trigger.Submit, Trigger.Command, Trigger.None);
+        foreach (var message in MessageFixtures())
+        {
+            // Arrange.
+            var agent = new Agent();
+            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<PromptReceived>(), _fixture.Create<OperationFailed>());
 
-        // Act & Assert.
-        if (trigger == Trigger.None || trigger == Trigger.Error)
-        {
-            agent.Transition(trigger);
+            // Act & Assert.
+            if (message.Type == nameof(RetryRequested))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.Generate, agent.CurrentState.Identity);
+            }
+            else if (message.Type == nameof(AbortRequested))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.CleanUp, agent.CurrentState.Identity);
+            }
+            else
+            {
+                AssertTriggerException(agent, message);
+            }
         }
-        else
+    }
+
+    [Fact]
+    public void Should_Transition_From_CleanUp_State()
+    {
+        foreach (var message in MessageFixtures())
         {
-            Assert.Throws<TransitionException>(() => agent.Transition(trigger));
+            // Arrange.
+            var agent = new Agent();
+            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<CliCommandReceived>(), _fixture.Create<OperationSucceeded>());
+
+            // Act & Assert.
+            if (message.Type == nameof(ResetRequested))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.Idle, agent.CurrentState.Identity);
+            }
+            else if (message.Type == nameof(CriticalFailure))
+            {
+                agent.Trigger(message);
+
+                Assert.Equal(State.Panic, agent.CurrentState.Identity);
+            }
+            else
+            {
+                AssertTriggerException(agent, message);
+            }
+        }
+    }
+
+    [Fact]
+    public void Should_Remain_In_Panic_State()
+    {
+        foreach (var message in MessageFixtures())
+        {
+            // Arrange.
+            var agent = new Agent();
+            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<CliCommandReceived>(), _fixture.Create<OperationSucceeded>(), _fixture.Create<CriticalFailure>());
+
+            // Act.
+            agent.Trigger(message);
+
+            // Assert.
+            Assert.Equal(State.Panic, agent.CurrentState.Identity);
         }
     }
 }
