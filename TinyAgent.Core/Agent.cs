@@ -17,30 +17,6 @@ public sealed class TransitionException(State currentState, string type, string[
 public sealed class TriggerException(State currentState, IMessage message, Exception? inner = null)
     : Exception($"Failed to process message {message.GetType().Name} in state {currentState}", inner);
 
-public interface IMessage
-{
-    public string Type { get; }
-}
-
-public abstract record Message : IMessage
-{
-    public string Type => GetType().Name;
-}
-
-public record EmptyMessage() : Message;
-public record InputReceivedMessage(string Content) : Message;
-public record CommandReceivedMessage(string Command, string[] Args) : Message;
-public record PromptReceivedMessage(string Content) : Message;
-public record ExtensionCallMessage(string ToolName, string Arguments) : Message;
-public record ExtensionResultMessage(string Content) : Message;
-public record FinalOutputMessage(string Content) : Message;
-public record OperationSucceededMessage() : Message;
-public record OperationFailedMessage(string Reason, Exception? Exception = null) : Message;
-public record RetryRequestedMessage() : Message;
-public record AbortRequestedMessage() : Message;
-public record ResetRequestedMessage() : Message;
-public record CriticalFailureMessage(string Reason, Exception Exception) : Message;
-
 public interface IState
 {
     public State Identity { get; }
@@ -111,7 +87,7 @@ internal sealed class GenerateState : IState
         {
             return new InvokeExtensionState();
         }
-        else if (message is FinalOutputMessage)
+        else if (message is FinalOutputMessageReceived)
         {
             return new CleanUpState();
         }
@@ -120,7 +96,7 @@ internal sealed class GenerateState : IState
             return new HandleErrorState();
         }
 
-        throw new TransitionException(Identity, message.Type, [nameof(ExtensionCallMessage), nameof(FinalOutputMessage), nameof(OperationFailedMessage)]);
+        throw new TransitionException(Identity, message.Type, [nameof(ExtensionCallMessage), nameof(FinalOutputMessageReceived), nameof(OperationFailedMessage)]);
     }
 }
 

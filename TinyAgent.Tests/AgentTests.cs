@@ -25,7 +25,7 @@ public class AgentTests
             _fixture.Create<PromptReceivedMessage>(),
             _fixture.Create<ExtensionCallMessage>(),
             _fixture.Create<ExtensionResultMessage>(),
-            _fixture.Create<FinalOutputMessage>(),
+            _fixture.Create<FinalOutputMessageReceived>(),
             _fixture.Create<OperationSucceededMessage>(),
             _fixture.Create<OperationFailedMessage>(),
             _fixture.Create<RetryRequestedMessage>(),
@@ -144,7 +144,7 @@ public class AgentTests
 
                 Assert.Equal(State.InvokeExtension, agent.CurrentState.Identity);
             }
-            else if (message.Type == nameof(FinalOutputMessage))
+            else if (message.Type == nameof(FinalOutputMessageReceived))
             {
                 agent.Trigger(message);
 
