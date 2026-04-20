@@ -47,7 +47,7 @@ public interface IState
     IState Transition(IMessage message);
 }
 
-public sealed class IdleState : IState
+internal sealed class IdleState : IState
 {
     public State Identity => State.Idle;
 
@@ -62,7 +62,7 @@ public sealed class IdleState : IState
     }
 }
 
-public sealed class ParseInputState() : IState
+internal sealed class ParseInputState() : IState
 {
     public State Identity => State.ParseInput;
 
@@ -81,7 +81,7 @@ public sealed class ParseInputState() : IState
     }
 }
 
-public sealed class ExecuteCommandState : IState
+internal sealed class ExecuteCommandState : IState
 {
     public State Identity => State.ExecuteCommand;
 
@@ -100,7 +100,7 @@ public sealed class ExecuteCommandState : IState
     }
 }
 
-public sealed class GenerateState : IState
+internal sealed class GenerateState : IState
 {
     public State Identity => State.Generate;
 
@@ -123,7 +123,7 @@ public sealed class GenerateState : IState
     }
 }
 
-public sealed class InvokeExtensionState : IState
+internal sealed class InvokeExtensionState : IState
 {
     public State Identity => State.InvokeExtension;
 
@@ -142,7 +142,7 @@ public sealed class InvokeExtensionState : IState
     }
 }
 
-public sealed class HandleErrorState : IState
+internal sealed class HandleErrorState : IState
 {
     public State Identity => State.HandleError;
 
@@ -161,7 +161,7 @@ public sealed class HandleErrorState : IState
     }
 }
 
-public sealed class CleanUpState : IState
+internal sealed class CleanUpState : IState
 {
     public State Identity => State.CleanUp;
 
@@ -180,7 +180,7 @@ public sealed class CleanUpState : IState
     }
 }
 
-public sealed class PanicState : IState
+internal sealed class PanicState : IState
 {
     public State Identity => State.Panic;
 
