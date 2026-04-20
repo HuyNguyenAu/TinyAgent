@@ -5,9 +5,9 @@ public interface IInputProvider
     Task<string> GetUserInputAsync(CancellationToken cancellationToken);
 }
 
-internal sealed class InputProvider()
+internal sealed class InputProvider: IInputProvider
 {
-    public static Task<string> GetUserInputAsync(CancellationToken cancellationToken)
+    public Task<string> GetUserInputAsync(CancellationToken cancellationToken)
     {
         return Task.Run(() => Console.ReadLine() ?? string.Empty, cancellationToken);
     }

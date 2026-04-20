@@ -49,7 +49,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Should_Transition_From_Idle_State()
+    public void Agent_Trigger_Should_Transition_From_Idle_State()
     {
         foreach (var message in MessageFixtures())
         {
@@ -71,7 +71,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Should_Transition_From_ParseInput_State()
+    public void Agent_Trigger_Should_Transition_From_ParseInput_State()
     {
         foreach (var message in MessageFixtures())
         {
@@ -100,7 +100,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Should_Transition_From_ExecuteCommand_State()
+    public void Agent_Trigger_Should_Transition_From_ExecuteCommand_State()
     {
         foreach (var message in MessageFixtures())
         {
@@ -129,7 +129,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Should_Transition_From_Generate_State()
+    public void Agent_Trigger_Should_Transition_From_Generate_State()
     {
         foreach (var message in MessageFixtures())
         {
@@ -158,7 +158,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Should_Transition_From_ExecuteTool_State()
+    public void Agent_Trigger_Should_Transition_From_ExecuteTool_State()
     {
         foreach (var message in MessageFixtures())
         {
@@ -181,7 +181,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Should_Transition_From_HandleError_State()
+    public void Agent_Trigger_Should_Transition_From_HandleError_State()
     {
         foreach (var message in MessageFixtures())
         {
@@ -210,7 +210,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Should_Transition_From_CleanUp_State()
+    public void Agent_Trigger_Should_Transition_From_CleanUp_State()
     {
         foreach (var message in MessageFixtures())
         {
@@ -239,7 +239,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Should_Remain_In_Panic_State()
+    public void Agent_Trigger_Should_Remain_In_Panic_State()
     {
         foreach (var message in MessageFixtures())
         {

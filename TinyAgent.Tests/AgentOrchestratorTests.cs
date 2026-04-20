@@ -1,4 +1,5 @@
-﻿using Moq;
+﻿using AutoFixture;
+using Moq;
 using TinyAgent.Core;
 using Xunit;
 
@@ -6,8 +7,49 @@ namespace TinyAgent.Tests;
 
 public class AgentOrchestratorTests
 {
+    private readonly Fixture _fixture = new();
+
     [Fact]
-    public async Task Should_Call_Get_User_Input_On_Handle_On_Idle()
+    public async Task InputProvider_GetUserInputAsync_Should_Return_String()
+    {
+        // Arrange.
+        var expectedInput = _fixture.Create<string>();
+        using var reader = new StringReader(expectedInput);
+
+        Console.SetIn(reader);
+
+        var cancellationTokenSource = new CancellationTokenSource();
+        var inputProvider = new InputProvider();
+
+        // Act.
+        var result = await inputProvider.GetUserInputAsync(cancellationTokenSource.Token);
+
+        // Assert.
+        Assert.Equal(expectedInput, result);
+    }
+
+    [Fact]
+    public async Task Handler_OnIdleAsync_Should_Return_Input_Received_Message()
+    {
+        // Arrange.
+        var expectedInput = _fixture.Create<string>();
+        
+        var inputProviderMock = new Mock<IInputProvider>();
+        inputProviderMock.Setup(provider => provider.GetUserInputAsync(It.IsAny<CancellationToken>())).ReturnsAsync(expectedInput);
+        
+        var cancellationTokenSource = new CancellationTokenSource();
+        var handler = new Handler(inputProviderMock.Object);
+        
+        // Act.
+        var message = await handler.OnIdleAsync(cancellationTokenSource.Token);
+        
+        // Assert.
+        Assert.IsType<InputReceivedMessage>(message);
+        Assert.Equal(expectedInput, ((InputReceivedMessage)message).Content);
+    }
+
+    [Fact]
+    public async Task Handler_Should_Call_Get_User_Input_On_Handle_On_Idle()
     {
         // Arrange.
         var inputProviderMock = new Mock<IInputProvider>();
@@ -30,7 +72,7 @@ public class AgentOrchestratorTests
     [InlineData(State.HandleError)]
     [InlineData(State.CleanUp)]
     [InlineData(State.Panic)]
-    public async Task Should_Call_Correct_Handler(State state)
+    public async Task Dispatcher_DispatchAsync_Should_Call_Correct_Handler(State state)
     {
         // Arrange
         var mockHandler = new Mock<IHandler>();
@@ -85,7 +127,7 @@ public class AgentOrchestratorTests
     }
 
     [Fact]
-    public async Task Should_Dispatch_State_And_Trigger_Message_Then_Exit_On_Panic()
+    public async Task AgentOrchestrator_RunAsync_Should_Dispatch_State_And_Trigger_Message_Then_Exit_On_Panic()
     {
         // Arrange.
         var idleMessage = new Mock<IMessage>().Object;
@@ -115,7 +157,7 @@ public class AgentOrchestratorTests
     }
 
     [Fact]
-    public async Task Should_Stop_Execution_When_Cancellation_Is_Requested()
+    public async Task AgentOrchestrator_RunAsync_Should_Stop_Execution_When_Cancellation_Is_Requested()
     {
         // Arrange.
         var mockAgent = new Mock<IAgent>();
