@@ -42,7 +42,7 @@ internal class AgentOrchestrator(IAgent agent, IDispatcher dispatcher)
         while (!cancellationToken.IsCancellationRequested)
         {
             var currentState = agent.CurrentState.Identity;
-            var nextMessage = dispatcher.Dispatch(agent.CurrentState.Identity);
+            var nextMessage = dispatcher.Dispatch(currentState);
 
             if (currentState == State.Panic)
             {

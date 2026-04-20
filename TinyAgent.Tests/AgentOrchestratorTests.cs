@@ -19,14 +19,14 @@ public class AgentOrchestratorTests
     {
         // Arrange
         var mockHandler = new Mock<IHandler>();
-        mockHandler.Setup(h => h.OnIdle()).Returns(new Mock<IMessage>().Object);
-        mockHandler.Setup(h => h.OnParseInput()).Returns(new Mock<IMessage>().Object);
-        mockHandler.Setup(h => h.OnExecuteCommand()).Returns(new Mock<IMessage>().Object);
-        mockHandler.Setup(h => h.OnGenerate()).Returns(new Mock<IMessage>().Object);
-        mockHandler.Setup(h => h.OnInvokeExtension()).Returns(new Mock<IMessage>().Object);
-        mockHandler.Setup(h => h.OnHandleError()).Returns(new Mock<IMessage>().Object);
-        mockHandler.Setup(h => h.OnCleanUp()).Returns(new Mock<IMessage>().Object);
-        mockHandler.Setup(h => h.OnPanic()).Returns(new Mock<IMessage>().Object);
+        mockHandler.Setup(handler => handler.OnIdle()).Returns(new Mock<IMessage>().Object);
+        mockHandler.Setup(handler => handler.OnParseInput()).Returns(new Mock<IMessage>().Object);
+        mockHandler.Setup(handler => handler.OnExecuteCommand()).Returns(new Mock<IMessage>().Object);
+        mockHandler.Setup(handler => handler.OnGenerate()).Returns(new Mock<IMessage>().Object);
+        mockHandler.Setup(handler => handler.OnInvokeExtension()).Returns(new Mock<IMessage>().Object);
+        mockHandler.Setup(handler => handler.OnHandleError()).Returns(new Mock<IMessage>().Object);
+        mockHandler.Setup(handler => handler.OnCleanUp()).Returns(new Mock<IMessage>().Object);
+        mockHandler.Setup(handler => handler.OnPanic()).Returns(new Mock<IMessage>().Object);
 
         var dispatcher = new Dispatcher(mockHandler.Object);
 
@@ -76,13 +76,13 @@ public class AgentOrchestratorTests
         var panicMessage = new Mock<IMessage>().Object;
 
         var mockAgent = new Mock<IAgent>();
-        mockAgent.SetupSequence(a => a.CurrentState.Identity)
+        mockAgent.SetupSequence(agent => agent.CurrentState.Identity)
            .Returns(State.Idle)
            .Returns(State.Panic);
 
         var mockDispatcher = new Mock<IDispatcher>();
-        mockDispatcher.Setup(d => d.Dispatch(State.Idle)).Returns(idleMessage);
-        mockDispatcher.Setup(d => d.Dispatch(State.Panic)).Returns(panicMessage);
+        mockDispatcher.Setup(dispatch => dispatch.Dispatch(State.Idle)).Returns(idleMessage);
+        mockDispatcher.Setup(dispatch => dispatch.Dispatch(State.Panic)).Returns(panicMessage);
 
         var cancellationTokenSource = new CancellationTokenSource();
         var orchestrator = new AgentOrchestrator(mockAgent.Object, mockDispatcher.Object);
@@ -91,10 +91,26 @@ public class AgentOrchestratorTests
         await orchestrator.RunAsync(cancellationTokenSource.Token);
 
         // Assert.
-        mockDispatcher.Verify(d => d.Dispatch(State.Idle), Times.Once);
-        mockAgent.Verify(a => a.Trigger(idleMessage), Times.Once);
+        mockDispatcher.Verify(dispatch => dispatch.Dispatch(State.Idle), Times.Once);
+        mockAgent.Verify(agent => agent.Trigger(idleMessage), Times.Once);
 
-        mockDispatcher.Verify(d => d.Dispatch(State.Panic), Times.Once);
-        mockAgent.Verify(a => a.Trigger(panicMessage), Times.Never);
+        mockDispatcher.Verify(dispatch => dispatch.Dispatch(State.Panic), Times.Once);
+        mockAgent.Verify(agent => agent.Trigger(panicMessage), Times.Never);
+    }
+
+    [Fact]
+    public async Task Should_Stop_Execution_When_Cancellation_Is_Requested()
+    {
+        // Arrange.
+        var mockAgent = new Mock<IAgent>();
+        var mockDispatcher = new Mock<IDispatcher>();
+        var cancellationTokenSource = new CancellationTokenSource(0);
+        var orchestrator = new AgentOrchestrator(mockAgent.Object, mockDispatcher.Object);
+
+        // Act.
+        await orchestrator.RunAsync(cancellationTokenSource.Token);
+
+        // Assert.
+        mockDispatcher.Verify(dispatch => dispatch.Dispatch(It.IsAny<State>()), Times.Never);
     }
 }
