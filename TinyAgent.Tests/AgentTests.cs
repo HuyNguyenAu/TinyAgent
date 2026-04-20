@@ -20,18 +20,18 @@ public class AgentTests
     {
         return
         [
-            _fixture.Create<InputReceived>(),
-            _fixture.Create<CliCommandReceived>(),
-            _fixture.Create<PromptReceived>(),
-            _fixture.Create<ExtensionCall>(),
-            _fixture.Create<ExtensionResult>(),
-            _fixture.Create<FinalOutput>(),
-            _fixture.Create<OperationSucceeded>(),
-            _fixture.Create<OperationFailed>(),
-            _fixture.Create<RetryRequested>(),
-            _fixture.Create<AbortRequested>(),
-            _fixture.Create<ResetRequested>(),
-            _fixture.Create<CriticalFailure>()
+            _fixture.Create<InputReceivedMessage>(),
+            _fixture.Create<CommandReceivedMessage>(),
+            _fixture.Create<PromptReceivedMessage>(),
+            _fixture.Create<ExtensionCallMessage>(),
+            _fixture.Create<ExtensionResultMessage>(),
+            _fixture.Create<FinalOutputMessage>(),
+            _fixture.Create<OperationSucceededMessage>(),
+            _fixture.Create<OperationFailedMessage>(),
+            _fixture.Create<RetryRequestedMessage>(),
+            _fixture.Create<AbortRequestedMessage>(),
+            _fixture.Create<ResetRequestedMessage>(),
+            _fixture.Create<CriticalFailureMessage>()
         ];
     }
 
@@ -57,7 +57,7 @@ public class AgentTests
             var agent = new Agent();
 
             // Act & Assert.
-            if (message.Type == nameof(InputReceived))
+            if (message.Type == nameof(InputReceivedMessage))
             {
                 agent.Trigger(message);
 
@@ -77,16 +77,16 @@ public class AgentTests
         {
             // Arrange.
             var agent = new Agent();
-            ArrangeState(agent, _fixture.Create<InputReceived>());
+            ArrangeState(agent, _fixture.Create<InputReceivedMessage>());
 
             // Act & Assert.
-            if (message.Type == nameof(CliCommandReceived))
+            if (message.Type == nameof(CommandReceivedMessage))
             {
                 agent.Trigger(message);
 
                 Assert.Equal(State.ExecuteCommand, agent.CurrentState.Identity);
             }
-            else if (message.Type == nameof(PromptReceived))
+            else if (message.Type == nameof(PromptReceivedMessage))
             {
                 agent.Trigger(message);
 
@@ -106,16 +106,16 @@ public class AgentTests
         {
             // Arrange.
             var agent = new Agent();
-            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<CliCommandReceived>());
+            ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<CommandReceivedMessage>());
 
             // Act & Assert.
-            if (message.Type == nameof(OperationSucceeded))
+            if (message.Type == nameof(OperationSucceededMessage))
             {
                 agent.Trigger(message);
 
                 Assert.Equal(State.CleanUp, agent.CurrentState.Identity);
             }
-            else if (message.Type == nameof(OperationFailed))
+            else if (message.Type == nameof(OperationFailedMessage))
             {
                 agent.Trigger(message);
 
@@ -135,16 +135,16 @@ public class AgentTests
         {
             // Arrange.
             var agent = new Agent();
-            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<PromptReceived>());
+            ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<PromptReceivedMessage>());
 
             // Act & Assert.
-            if (message.Type == nameof(ExtensionCall))
+            if (message.Type == nameof(ExtensionCallMessage))
             {
                 agent.Trigger(message);
 
                 Assert.Equal(State.InvokeExtension, agent.CurrentState.Identity);
             }
-            else if (message.Type == nameof(FinalOutput))
+            else if (message.Type == nameof(FinalOutputMessage))
             {
                 agent.Trigger(message);
 
@@ -164,10 +164,10 @@ public class AgentTests
         {
             // Arrange.
             var agent = new Agent();
-            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<PromptReceived>(), _fixture.Create<ExtensionCall>());
+            ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<PromptReceivedMessage>(), _fixture.Create<ExtensionCallMessage>());
 
             // Act & Assert.
-            if (message.Type == nameof(ExtensionResult))
+            if (message.Type == nameof(ExtensionResultMessage))
             {
                 agent.Trigger(message);
 
@@ -187,16 +187,16 @@ public class AgentTests
         {
             // Arrange.
             var agent = new Agent();
-            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<PromptReceived>(), _fixture.Create<OperationFailed>());
+            ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<PromptReceivedMessage>(), _fixture.Create<OperationFailedMessage>());
 
             // Act & Assert.
-            if (message.Type == nameof(RetryRequested))
+            if (message.Type == nameof(RetryRequestedMessage))
             {
                 agent.Trigger(message);
 
                 Assert.Equal(State.Generate, agent.CurrentState.Identity);
             }
-            else if (message.Type == nameof(AbortRequested))
+            else if (message.Type == nameof(AbortRequestedMessage))
             {
                 agent.Trigger(message);
 
@@ -216,16 +216,16 @@ public class AgentTests
         {
             // Arrange.
             var agent = new Agent();
-            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<CliCommandReceived>(), _fixture.Create<OperationSucceeded>());
+            ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<CommandReceivedMessage>(), _fixture.Create<OperationSucceededMessage>());
 
             // Act & Assert.
-            if (message.Type == nameof(ResetRequested))
+            if (message.Type == nameof(ResetRequestedMessage))
             {
                 agent.Trigger(message);
 
                 Assert.Equal(State.Idle, agent.CurrentState.Identity);
             }
-            else if (message.Type == nameof(CriticalFailure))
+            else if (message.Type == nameof(CriticalFailureMessage))
             {
                 agent.Trigger(message);
 
@@ -245,7 +245,7 @@ public class AgentTests
         {
             // Arrange.
             var agent = new Agent();
-            ArrangeState(agent, _fixture.Create<InputReceived>(), _fixture.Create<CliCommandReceived>(), _fixture.Create<OperationSucceeded>(), _fixture.Create<CriticalFailure>());
+            ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<CommandReceivedMessage>(), _fixture.Create<OperationSucceededMessage>(), _fixture.Create<CriticalFailureMessage>());
 
             // Act.
             agent.Trigger(message);

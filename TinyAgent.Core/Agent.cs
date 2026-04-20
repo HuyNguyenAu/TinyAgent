@@ -27,18 +27,18 @@ public abstract record Message : IMessage
     public string Type => GetType().Name;
 }
 
-public record InputReceived(string Content) : Message;
-public record CliCommandReceived(string Command, string[] Args) : Message;
-public record PromptReceived(string Content) : Message;
-public record ExtensionCall(string ToolName, string Arguments) : Message;
-public record ExtensionResult(string Content) : Message;
-public record FinalOutput(string Content) : Message;
-public record OperationSucceeded() : Message;
-public record OperationFailed(string Reason, Exception? Exception = null) : Message;
-public record RetryRequested() : Message;
-public record AbortRequested() : Message;
-public record ResetRequested() : Message;
-public record CriticalFailure(string Reason, Exception Exception) : Message;
+public record InputReceivedMessage(string Content) : Message;
+public record CommandReceivedMessage(string Command, string[] Args) : Message;
+public record PromptReceivedMessage(string Content) : Message;
+public record ExtensionCallMessage(string ToolName, string Arguments) : Message;
+public record ExtensionResultMessage(string Content) : Message;
+public record FinalOutputMessage(string Content) : Message;
+public record OperationSucceededMessage() : Message;
+public record OperationFailedMessage(string Reason, Exception? Exception = null) : Message;
+public record RetryRequestedMessage() : Message;
+public record AbortRequestedMessage() : Message;
+public record ResetRequestedMessage() : Message;
+public record CriticalFailureMessage(string Reason, Exception Exception) : Message;
 
 public interface IState
 {
@@ -53,12 +53,12 @@ internal sealed class IdleState : IState
 
     public IState Transition(IMessage message)
     {
-        if (message is InputReceived)
+        if (message is InputReceivedMessage)
         {
             return new ParseInputState();
         }
 
-        throw new TransitionException(Identity, message.Type, [nameof(CliCommandReceived)]);
+        throw new TransitionException(Identity, message.Type, [nameof(CommandReceivedMessage)]);
     }
 }
 
@@ -68,16 +68,16 @@ internal sealed class ParseInputState() : IState
 
     public IState Transition(IMessage message)
     {
-        if (message is CliCommandReceived)
+        if (message is CommandReceivedMessage)
         {
             return new ExecuteCommandState();
         }
-        else if (message is PromptReceived)
+        else if (message is PromptReceivedMessage)
         {
             return new GenerateState();
         }
 
-        throw new TransitionException(Identity, message.Type, [nameof(CliCommandReceived), nameof(PromptReceived)]);
+        throw new TransitionException(Identity, message.Type, [nameof(CommandReceivedMessage), nameof(PromptReceivedMessage)]);
     }
 }
 
@@ -87,16 +87,16 @@ internal sealed class ExecuteCommandState : IState
 
     public IState Transition(IMessage message)
     {
-        if (message is OperationSucceeded)
+        if (message is OperationSucceededMessage)
         {
             return new CleanUpState();
         }
-        else if (message is OperationFailed)
+        else if (message is OperationFailedMessage)
         {
             return new HandleErrorState();
         }
 
-        throw new TransitionException(Identity, message.Type, [nameof(OperationSucceeded), nameof(OperationFailed)]);
+        throw new TransitionException(Identity, message.Type, [nameof(OperationSucceededMessage), nameof(OperationFailedMessage)]);
     }
 }
 
@@ -106,20 +106,20 @@ internal sealed class GenerateState : IState
 
     public IState Transition(IMessage message)
     {
-        if (message is ExtensionCall)
+        if (message is ExtensionCallMessage)
         {
             return new InvokeExtensionState();
         }
-        else if (message is FinalOutput)
+        else if (message is FinalOutputMessage)
         {
             return new CleanUpState();
         }
-        else if (message is OperationFailed)
+        else if (message is OperationFailedMessage)
         {
             return new HandleErrorState();
         }
 
-        throw new TransitionException(Identity, message.Type, [nameof(ExtensionCall), nameof(FinalOutput), nameof(OperationFailed)]);
+        throw new TransitionException(Identity, message.Type, [nameof(ExtensionCallMessage), nameof(FinalOutputMessage), nameof(OperationFailedMessage)]);
     }
 }
 
@@ -129,16 +129,16 @@ internal sealed class InvokeExtensionState : IState
 
     public IState Transition(IMessage message)
     {
-        if (message is ExtensionResult)
+        if (message is ExtensionResultMessage)
         {
             return new GenerateState();
         }
-        else if (message is OperationFailed)
+        else if (message is OperationFailedMessage)
         {
             return new HandleErrorState();
         }
 
-        throw new TransitionException(Identity, message.Type, [nameof(ExtensionResult), nameof(OperationFailed)]);
+        throw new TransitionException(Identity, message.Type, [nameof(ExtensionResultMessage), nameof(OperationFailedMessage)]);
     }
 }
 
@@ -148,16 +148,16 @@ internal sealed class HandleErrorState : IState
 
     public IState Transition(IMessage message)
     {
-        if (message is RetryRequested)
+        if (message is RetryRequestedMessage)
         {
             return new GenerateState();
         }
-        else if (message is AbortRequested)
+        else if (message is AbortRequestedMessage)
         {
             return new CleanUpState();
         }
 
-        throw new TransitionException(Identity, message.Type, [nameof(RetryRequested), nameof(AbortRequested)]);
+        throw new TransitionException(Identity, message.Type, [nameof(RetryRequestedMessage), nameof(AbortRequestedMessage)]);
     }
 }
 
@@ -167,16 +167,16 @@ internal sealed class CleanUpState : IState
 
     public IState Transition(IMessage message)
     {
-        if (message is ResetRequested)
+        if (message is ResetRequestedMessage)
         {
             return new IdleState();
         }
-        else if (message is CriticalFailure)
+        else if (message is CriticalFailureMessage)
         {
             return new PanicState();
         }
 
-        throw new TransitionException(Identity, message.Type, [nameof(ResetRequested), nameof(CriticalFailure)]);
+        throw new TransitionException(Identity, message.Type, [nameof(ResetRequestedMessage), nameof(CriticalFailureMessage)]);
     }
 }
 
