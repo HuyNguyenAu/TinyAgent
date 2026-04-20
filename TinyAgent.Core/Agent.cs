@@ -27,6 +27,7 @@ public abstract record Message : IMessage
     public string Type => GetType().Name;
 }
 
+public record EmptyMessage() : Message;
 public record InputReceivedMessage(string Content) : Message;
 public record CommandReceivedMessage(string Command, string[] Args) : Message;
 public record PromptReceivedMessage(string Content) : Message;
@@ -205,7 +206,7 @@ internal sealed class Agent : IAgent
     {
         try
         {
-            var nextState = CurrentState.Transition(message);
+            IState nextState = CurrentState.Transition(message);
 
             if (nextState == CurrentState && CurrentState.Identity != State.Panic)
             {

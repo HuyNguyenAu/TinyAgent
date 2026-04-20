@@ -1,22 +1,43 @@
 ﻿namespace TinyAgent.Core;
 
+public enum Command
+{
+    New,
+    Quit,
+}
+
 public interface IInputProvider
 {
     Task<string> GetUserInputAsync(CancellationToken cancellationToken);
+    bool TryParseCommand(string value, out Command? command);
 }
 
-internal sealed class InputProvider: IInputProvider
+internal sealed class InputProvider : IInputProvider
 {
     public Task<string> GetUserInputAsync(CancellationToken cancellationToken)
     {
         return Task.Run(() => Console.ReadLine() ?? string.Empty, cancellationToken);
+    }
+
+    public bool TryParseCommand(string value, out Command? command)
+    {
+        if (value.StartsWith('/') && value[1..] is string commandValue && Enum.TryParse(commandValue, true, out Command parsedCommand))
+        {
+            command = parsedCommand;
+
+            return true;
+        }
+
+        command = null;
+
+        return false;
     }
 }
 
 public interface IHandler
 {
     Task<IMessage> OnIdleAsync(CancellationToken cancellationToken);
-    Task<IMessage> OnParseInputAsync(CancellationToken cancellationToken);
+    Task<IMessage> OnParseInputAsync(IMessage inputReceivedMessage, CancellationToken cancellationToken);
     Task<IMessage> OnExecuteCommandAsync(CancellationToken cancellationToken);
     Task<IMessage> OnGenerateAsync(CancellationToken cancellationToken);
     Task<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken);
@@ -29,12 +50,26 @@ internal sealed class Handler(IInputProvider inputProvider) : IHandler
 {
     public async Task<IMessage> OnIdleAsync(CancellationToken cancellationToken)
     {
-        var userInput = await inputProvider.GetUserInputAsync(cancellationToken);
+        string userInput = await inputProvider.GetUserInputAsync(cancellationToken);
 
         return new InputReceivedMessage(userInput);
     }
 
-    public Task<IMessage> OnParseInputAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+    public Task<IMessage> OnParseInputAsync(IMessage message, CancellationToken cancellationToken)
+    {
+        if (message is not InputReceivedMessage inputReceivedMessage)
+        {
+            throw new ArgumentException($"Expected message of type {nameof(InputReceivedMessage)} but received {message.GetType().Name}");
+        }
+
+        if (inputProvider.TryParseCommand(inputReceivedMessage.Content, out Command? command))
+        {
+            throw new NotImplementedException();
+        }
+
+        return Task.FromResult<IMessage>(new PromptReceivedMessage(inputReceivedMessage.Content));
+    }
+
     public Task<IMessage> OnExecuteCommandAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
     public Task<IMessage> OnGenerateAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
     public Task<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
@@ -47,15 +82,15 @@ public sealed class UnhandledStateException(State state) : Exception($"Failed to
 
 public interface IDispatcher
 {
-    Task<IMessage> DispatchAsync(State state, CancellationToken cancellationToken);
+    Task<IMessage> DispatchAsync(State state, IMessage message, CancellationToken cancellationToken);
 }
 
 internal sealed class Dispatcher(IHandler handler) : IDispatcher
 {
-    public async Task<IMessage> DispatchAsync(State state, CancellationToken cancellationToken) => state switch
+    public async Task<IMessage> DispatchAsync(State state, IMessage message, CancellationToken cancellationToken) => state switch
     {
         State.Idle => await handler.OnIdleAsync(cancellationToken),
-        State.ParseInput => await handler.OnParseInputAsync(cancellationToken),
+        State.ParseInput => await handler.OnParseInputAsync(message, cancellationToken),
         State.ExecuteCommand => await handler.OnExecuteCommandAsync(cancellationToken),
         State.Generate => await handler.OnGenerateAsync(cancellationToken),
         State.InvokeExtension => await handler.OnInvokeExtensionAsync(cancellationToken),
@@ -70,10 +105,12 @@ internal class AgentOrchestrator(IAgent agent, IDispatcher dispatcher)
 {
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        IMessage previousMessage = new EmptyMessage();
+
         while (!cancellationToken.IsCancellationRequested)
         {
-            var currentState = agent.CurrentState.Identity;
-            var nextMessage = await dispatcher.DispatchAsync(currentState, cancellationToken);
+            State currentState = agent.CurrentState.Identity;
+            IMessage nextMessage = await dispatcher.DispatchAsync(currentState, previousMessage, cancellationToken);
 
             if (currentState == State.Panic)
             {
@@ -81,6 +118,8 @@ internal class AgentOrchestrator(IAgent agent, IDispatcher dispatcher)
             }
 
             agent.Trigger(nextMessage);
+
+            previousMessage = nextMessage;
 
             await Task.Yield();
         }

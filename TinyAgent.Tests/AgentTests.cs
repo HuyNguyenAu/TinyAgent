@@ -10,7 +10,7 @@ public class AgentTests
 
     private static void ArrangeState(Agent agent, params IMessage[] path)
     {
-        foreach (var message in path)
+        foreach (IMessage message in path)
         {
             agent.Trigger(message);
         }
@@ -51,10 +51,10 @@ public class AgentTests
     [Fact]
     public void Agent_Trigger_Should_Transition_From_Idle_State()
     {
-        foreach (var message in MessageFixtures())
+        foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            var agent = new Agent();
+            Agent agent = new();
 
             // Act & Assert.
             if (message.Type == nameof(InputReceivedMessage))
@@ -73,10 +73,10 @@ public class AgentTests
     [Fact]
     public void Agent_Trigger_Should_Transition_From_ParseInput_State()
     {
-        foreach (var message in MessageFixtures())
+        foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            var agent = new Agent();
+            Agent agent = new();
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>());
 
             // Act & Assert.
@@ -102,10 +102,10 @@ public class AgentTests
     [Fact]
     public void Agent_Trigger_Should_Transition_From_ExecuteCommand_State()
     {
-        foreach (var message in MessageFixtures())
+        foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            var agent = new Agent();
+            Agent agent = new();
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<CommandReceivedMessage>());
 
             // Act & Assert.
@@ -131,10 +131,10 @@ public class AgentTests
     [Fact]
     public void Agent_Trigger_Should_Transition_From_Generate_State()
     {
-        foreach (var message in MessageFixtures())
+        foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            var agent = new Agent();
+            Agent agent = new();
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<PromptReceivedMessage>());
 
             // Act & Assert.
@@ -160,10 +160,10 @@ public class AgentTests
     [Fact]
     public void Agent_Trigger_Should_Transition_From_ExecuteTool_State()
     {
-        foreach (var message in MessageFixtures())
+        foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            var agent = new Agent();
+            Agent agent = new();
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<PromptReceivedMessage>(), _fixture.Create<ExtensionCallMessage>());
 
             // Act & Assert.
@@ -183,10 +183,10 @@ public class AgentTests
     [Fact]
     public void Agent_Trigger_Should_Transition_From_HandleError_State()
     {
-        foreach (var message in MessageFixtures())
+        foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            var agent = new Agent();
+            Agent agent = new();
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<PromptReceivedMessage>(), _fixture.Create<OperationFailedMessage>());
 
             // Act & Assert.
@@ -212,10 +212,10 @@ public class AgentTests
     [Fact]
     public void Agent_Trigger_Should_Transition_From_CleanUp_State()
     {
-        foreach (var message in MessageFixtures())
+        foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            var agent = new Agent();
+            Agent agent = new();
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<CommandReceivedMessage>(), _fixture.Create<OperationSucceededMessage>());
 
             // Act & Assert.
@@ -241,10 +241,10 @@ public class AgentTests
     [Fact]
     public void Agent_Trigger_Should_Remain_In_Panic_State()
     {
-        foreach (var message in MessageFixtures())
+        foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            var agent = new Agent();
+            Agent agent = new();
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<CommandReceivedMessage>(), _fixture.Create<OperationSucceededMessage>(), _fixture.Create<CriticalFailureMessage>());
 
             // Act.
