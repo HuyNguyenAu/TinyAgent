@@ -1,6 +1,7 @@
 ﻿using OpenAI.Chat;
 using System.ClientModel;
 using System.Runtime.CompilerServices;
+using System.Text;
 
 namespace TinyAgent.Core;
 
@@ -16,11 +17,22 @@ internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
         AsyncCollectionResult<StreamingChatCompletionUpdate> updates =
             client.CompleteChatStreamingAsync([new UserChatMessage(prompt)], cancellationToken: cancellationToken);
 
-        //var toolNames = new Dictionary<int, string>();
-        //var toolArguments = new Dictionary<int, StringBuilder>();
+        Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls = [];
 
         await foreach (StreamingChatCompletionUpdate update in updates)
         {
+            foreach (StreamingChatToolCallUpdate toolUpdate in update.ToolCallUpdates)
+            {
+                if (!toolCalls.TryGetValue(toolUpdate.Index, out (StringBuilder Name, StringBuilder Args) toolCall))
+                {
+                    toolCall = (new StringBuilder(), new StringBuilder());
+                    toolCalls[toolUpdate.Index] = toolCall;
+                }
+
+                toolCall.Name.Append(toolUpdate.FunctionName);
+                toolCall.Args.Append(toolUpdate.FunctionArgumentsUpdate);
+            }
+
             for (int i = 0; i < update.ContentUpdate.Count; i++)
             {
                 ChatMessageContentPart part = update.ContentUpdate[i];
@@ -29,6 +41,14 @@ internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
                 if (update.FinishReason is null || !isLastPart)
                 {
                     yield return new TextChunkReceivedMessage(part.Text);
+                }
+                else if (update.FinishReason == ChatFinishReason.ToolCalls)
+                {
+                    foreach (int index in toolCalls.Keys)
+                    {
+                        var (name, args) = toolCalls[index];
+                        yield return new ExtensionCallMessage(name.ToString(), args.ToString());
+                    }
                 }
                 else if (update.FinishReason == ChatFinishReason.Length)
                 {
@@ -39,28 +59,6 @@ internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
                     yield return new FinalOutputMessageReceived(part.Text);
                 }
             }
-
-            //foreach (StreamingChatToolCallUpdate toolUpdate in update.ToolCallUpdates)
-            //{
-            //    if (toolUpdate.FunctionName is not null)
-            //    {
-            //        toolNames[toolUpdate.Index] = toolUpdate.FunctionName;
-            //    }
-
-            //    if (!toolArguments.ContainsKey(toolUpdate.Index))
-            //    {
-            //        toolArguments[toolUpdate.Index] = new StringBuilder();
-            //    }
-
-            //    toolArguments[toolUpdate.Index].Append(toolUpdate.FunctionArgumentsUpdate);
-            //}
-
-            //if (update.FinishReason == ChatFinishReason.ToolCalls)
-            //{
-            //    foreach (int index in toolNames.Keys)
-            //    {
-            //        yield return new ExtensionCallMessage(toolNames[index], toolArguments[index].ToString());
-            //    }
         }
     }
 }

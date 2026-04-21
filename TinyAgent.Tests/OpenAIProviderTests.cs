@@ -11,80 +11,129 @@ public class OpenAIProviderTests
 {
     private readonly Fixture _fixture = new();
 
-    private List<StreamingChatCompletionUpdate> CreateStreamingChatCompletionUpdates(ChatFinishReason finishReason)
-    {
 #pragma warning disable OPENAI001
 
+    private List<StreamingChatCompletionUpdate> CreateChatMessageContentParts(ChatFinishReason finishReason)
+    {
         return [
-            OpenAIChatModelFactory.StreamingChatCompletionUpdate(contentUpdate: [
-                ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
-            ], role: ChatMessageRole.User),
-            OpenAIChatModelFactory.StreamingChatCompletionUpdate(contentUpdate: [
-                ChatMessageContentPart.CreateTextPart(_fixture.Create<string>()),
-                ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
-            ], role: ChatMessageRole.Assistant, finishReason: finishReason),
+            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
+                contentUpdate: [
+                    ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
+                ]
+            ),
+            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
+                contentUpdate: [
+                    ChatMessageContentPart.CreateTextPart(_fixture.Create<string>()),
+                    ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
+                ],
+                finishReason: finishReason
+            ),
         ];
+    }
+
+    private List<StreamingChatCompletionUpdate> CreateStreamingChatToolCallUpdates(ChatFinishReason finishReason)
+    {
+        return [
+            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
+                toolCallUpdates: [
+                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
+                        index: 0,
+                        functionName: _fixture.Create<string>(),
+                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>())),
+                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
+                        index: 1,
+                        functionName: _fixture.Create<string>(),
+                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>()))
+                ]
+            ),
+            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
+                contentUpdate: [
+                    ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
+                ],
+                toolCallUpdates: [
+                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
+                        index: 0,
+                        functionName: _fixture.Create<string>(),
+                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>())),
+                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
+                        index: 1,
+                        functionName: _fixture.Create<string>(),
+                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>()))
+                ],
+                finishReason: finishReason
+            ),
+        ];
+    }
 
 #pragma warning restore OPENAI001
+
+    private static Mock<ChatClient> CreateChatClientMock(List<StreamingChatCompletionUpdate> updates)
+    {
+        Mock<ChatClient> mockClient = new();
+        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
+                  .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
+        
+        return mockClient;
+    }
+
+    private async Task<List<IMessage>> CollectProviderMessagesAsync(List<StreamingChatCompletionUpdate> updates)
+    {
+        OpenAIProvider provider = new(CreateChatClientMock(updates).Object);
+        
+        return await provider.StreamPromptAsync(_fixture.Create<string>(), CancellationToken.None).ToListAsync();
     }
 
     [Fact]
     public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutput()
     {
-        // Arrange.
-        List<StreamingChatCompletionUpdate> streamingChatCompletionUpdates = CreateStreamingChatCompletionUpdates(ChatFinishReason.Stop);
+        List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Stop);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates);
 
-        Mock<ChatClient> mockClient = new();
-        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
-                  .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([streamingChatCompletionUpdates]));
-
-        var provider = new OpenAIProvider(mockClient.Object);
-
-        // Act.
-        var result = provider.StreamPromptAsync(_fixture.Create<string>(), CancellationToken.None);
-
-        // Assert.
-        var messages = await result.ToListAsync();
-
-        Assert.Equal(streamingChatCompletionUpdates.Sum(items => items.ContentUpdate.Count), messages.Count);
+        Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
 
         Assert.IsType<TextChunkReceivedMessage>(messages[0]);
-        Assert.Equal(streamingChatCompletionUpdates[0].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[0]).Content);
+        Assert.Equal(updates[0].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[0]).Content);
 
         Assert.IsType<TextChunkReceivedMessage>(messages[1]);
-        Assert.Equal(streamingChatCompletionUpdates[1].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[1]).Content);
+        Assert.Equal(updates[1].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[1]).Content);
 
-        Assert.IsType<FinalOutputMessageReceived>(messages[2]);
-        Assert.Equal(streamingChatCompletionUpdates[1].ContentUpdate[1].Text, ((FinalOutputMessageReceived)messages[2]).Content);
+        FinalOutputMessageReceived finalOutputMessage = Assert.IsType<FinalOutputMessageReceived>(messages[2]);
+        Assert.Equal(updates[1].ContentUpdate[1].Text, finalOutputMessage.Content);
     }
 
     [Fact]
     public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_LengthLimitReached()
     {
-        // Arrange.
-        List<StreamingChatCompletionUpdate> streamingChatCompletionUpdates = CreateStreamingChatCompletionUpdates(ChatFinishReason.Length);
+        List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Length);
 
-        Mock<ChatClient> mockClient = new();
-        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
-                  .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([streamingChatCompletionUpdates]));
+        var messages = await CollectProviderMessagesAsync(updates);
 
-        var provider = new OpenAIProvider(mockClient.Object);
-
-        // Act.
-        var result = provider.StreamPromptAsync(_fixture.Create<string>(), CancellationToken.None);
-
-        // Assert.
-        var messages = await result.ToListAsync();
-
-        Assert.Equal(streamingChatCompletionUpdates.Sum(items => items.ContentUpdate.Count), messages.Count);
+        Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
 
         Assert.IsType<TextChunkReceivedMessage>(messages[0]);
-        Assert.Equal(streamingChatCompletionUpdates[0].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[0]).Content);
+        Assert.Equal(updates[0].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[0]).Content);
 
         Assert.IsType<TextChunkReceivedMessage>(messages[1]);
-        Assert.Equal(streamingChatCompletionUpdates[1].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[1]).Content);
+        Assert.Equal(updates[1].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[1]).Content);
 
-        Assert.IsType<LengthLimitReachedMessage>(messages[2]);
-        Assert.Equal(streamingChatCompletionUpdates[1].ContentUpdate[1].Text, ((LengthLimitReachedMessage)messages[2]).Content);
+        var lengthLimitReachedMessage = Assert.IsType<LengthLimitReachedMessage>(messages[2]);
+        Assert.Equal(updates[1].ContentUpdate[1].Text, lengthLimitReachedMessage.Content);
+    }
+
+    [Fact]
+    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_ExtensionCallMessage()
+    {
+        List<StreamingChatCompletionUpdate> updates = CreateStreamingChatToolCallUpdates(ChatFinishReason.ToolCalls);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates);
+
+        Assert.Equal(updates.SelectMany(item => item.ToolCallUpdates.Select(update => update.Index)).Distinct().Count(), messages.Count);
+
+        ExtensionCallMessage firstExtensionCallMessage = Assert.IsType<ExtensionCallMessage>(messages[0]);
+        Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionName}{updates[1].ToolCallUpdates[0].FunctionName}", firstExtensionCallMessage.ToolName);
+        Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[0].FunctionArgumentsUpdate}", firstExtensionCallMessage.Arguments);
+
+        ExtensionCallMessage secondExtensionCallMessage = Assert.IsType<ExtensionCallMessage>(messages[1]);
+        Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionName}{updates[1].ToolCallUpdates[1].FunctionName}", secondExtensionCallMessage.ToolName);
+        Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[1].FunctionArgumentsUpdate}", secondExtensionCallMessage.Arguments);
     }
 }
