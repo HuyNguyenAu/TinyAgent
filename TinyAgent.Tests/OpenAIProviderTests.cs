@@ -62,6 +62,15 @@ public class OpenAIProviderTests
         ];
     }
 
+    private List<StreamingChatCompletionUpdate> CreateEmptyContentUpdateWithFinishReason(ChatFinishReason finishReason)
+    {
+        return [
+            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
+                finishReason: finishReason
+            )
+        ];
+    }
+
 #pragma warning restore OPENAI001
 
     private static Mock<ChatClient> CreateChatClientMock(List<StreamingChatCompletionUpdate> updates)
@@ -132,5 +141,17 @@ public class OpenAIProviderTests
         ExtensionCallMessage secondExtensionCallMessage = Assert.IsType<ExtensionCallMessage>(messages[1]);
         Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionName}{updates[1].ToolCallUpdates[1].FunctionName}", secondExtensionCallMessage.ToolName);
         Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[1].FunctionArgumentsUpdate}", secondExtensionCallMessage.Arguments);
+    }
+
+    [Fact]
+    public async Task OpenAIProvider_StreamPromptAsync_EmptyContentUpdate_Should_Yield_FinalOutput()
+    {
+        List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
+
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates);
+
+        Assert.Equal(updates.Count, messages.Count);
+
+        Assert.IsType<FinalOutputMessageReceived>(messages[0]);
     }
 }
