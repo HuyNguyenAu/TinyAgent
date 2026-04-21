@@ -39,19 +39,19 @@ public class AgentOrchestratorTests
         Mock<IMessage> idleMessage = new();
         Mock<IMessage> panicMessage = new();
 
-        var mockAgent = new Mock<IAgent>();
+        Mock<IAgent> mockAgent = new Mock<IAgent>();
         mockAgent.SetupSequence(agent => agent.CurrentState.Identity)
             .Returns(State.Idle)
             .Returns(State.Panic);
 
-        var mockHandler = new Mock<IHandler>();
+        Mock<IHandler> mockHandler = new Mock<IHandler>();
         mockHandler.Setup(handler => handler.HandleAsync(State.Idle, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
             .Returns(new List<IMessage> { idleMessage.Object }.ToAsyncEnumerable());
         mockHandler.Setup(handler => handler.HandleAsync(State.Panic, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
             .Returns(new List<IMessage> { panicMessage.Object }.ToAsyncEnumerable());
 
-        var cancellationTokenSource = new CancellationTokenSource();
-        var orchestrator = new AgentOrchestrator(mockAgent.Object, mockHandler.Object);
+        CancellationTokenSource cancellationTokenSource = new CancellationTokenSource();
+        AgentOrchestrator orchestrator = new AgentOrchestrator(mockAgent.Object, mockHandler.Object);
 
         // Act.
         await orchestrator.RunAsync(cancellationTokenSource.Token);

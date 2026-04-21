@@ -106,7 +106,7 @@ public class OpenAIProviderTests
     {
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Length);
 
-        var messages = await CollectProviderMessagesAsync(updates);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates);
 
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
 
@@ -116,7 +116,7 @@ public class OpenAIProviderTests
         Assert.IsType<TextChunkReceivedMessage>(messages[1]);
         Assert.Equal(updates[1].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[1]).Content);
 
-        var lengthLimitReachedMessage = Assert.IsType<LengthLimitReachedMessage>(messages[2]);
+        LengthLimitReachedMessage lengthLimitReachedMessage = Assert.IsType<LengthLimitReachedMessage>(messages[2]);
         Assert.Equal(updates[1].ContentUpdate[1].Text, lengthLimitReachedMessage.Content);
     }
 

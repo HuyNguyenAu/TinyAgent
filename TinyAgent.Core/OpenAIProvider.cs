@@ -46,7 +46,8 @@ internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
                 {
                     foreach (int index in toolCalls.Keys)
                     {
-                        var (name, args) = toolCalls[index];
+                        (StringBuilder name, StringBuilder args) = toolCalls[index];
+
                         yield return new ExtensionCallMessage(name.ToString(), args.ToString());
                     }
                 }
