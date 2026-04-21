@@ -1,6 +1,5 @@
 ﻿using AutoFixture;
 using Moq;
-using System.Reflection.Metadata;
 using TinyAgent.Core;
 using Xunit;
 
@@ -71,64 +70,80 @@ public class AgentOrchestratorTests
         Mock<IInputProvider> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.GetUserInputAsync(It.IsAny<CancellationToken>())).ReturnsAsync(expectedInput);
 
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+
         CancellationTokenSource cancellationTokenSource = new();
-        Handler handler = new(inputProviderMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
         // Act.
-        IMessage message = await handler.OnIdleAsync(cancellationTokenSource.Token);
+        IMessage[] messages = await handler.OnIdleAsync(cancellationTokenSource.Token).ToArrayAsync();
 
         // Assert.
+        Assert.Single(messages);
+
+        IMessage message = messages[0];
+
         Assert.IsType<InputReceivedMessage>(message);
         Assert.Equal(expectedInput, ((InputReceivedMessage)message).Content);
     }
 
     [Fact]
-    public async Task Handler_OnParseInputAsync_IsCommand_Should_Return_PromptReceivedMessage()
+    public async Task Handler_OnParseInputAsync_IsCommand_Should_Throw_NotImplementedException()
     {
         // Arrange.
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+
         Mock<IInputProvider> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.TryParseCommand(It.IsAny<string>(), out It.Ref<Command?>.IsAny)).Returns(true);
 
-        InputReceivedMessage inputReceivedMessage = new(Content: _fixture.Create<string>());
+        InputReceivedMessage inputReceivedMessage = new(Content: $"/{_fixture.Create<string>()}");
         CancellationTokenSource cancellationTokenSource = new();
-        Handler handler = new(inputProviderMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
         // Act & Assert.
-        await Assert.ThrowsAsync<NotImplementedException>(async () => await handler.OnParseInputAsync(inputReceivedMessage, cancellationTokenSource.Token));
+        await Assert.ThrowsAsync<NotImplementedException>(async () => await handler.OnParseInputAsync(inputReceivedMessage, cancellationTokenSource.Token).ToArrayAsync());
     }
 
     [Fact]
     public async Task Handler_OnParseInputAsync_NotCommand_Should_Return_PromptReceivedMessage()
     {
         // Arrange.
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+
         Mock<IInputProvider> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.TryParseCommand(It.IsAny<string>(), out It.Ref<Command?>.IsAny)).Returns(false);
 
         InputReceivedMessage inputReceivedMessage = new(Content: _fixture.Create<string>());
         CancellationTokenSource cancellationTokenSource = new();
-        Handler handler = new(inputProviderMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
         // Act.
-        IMessage message = await handler.OnParseInputAsync(inputReceivedMessage, cancellationTokenSource.Token);
+        IMessage[] messages = await handler.OnParseInputAsync(inputReceivedMessage, cancellationTokenSource.Token).ToArrayAsync();
 
         // Assert.
+        Assert.Single(messages);
+
+        IMessage message = messages[0];
+
         Assert.IsType<PromptReceivedMessage>(message);
         Assert.Equal(inputReceivedMessage.Content, ((PromptReceivedMessage)message).Content);
     }
 
     [Fact]
-    public async Task Handler_Should_Call_Get_User_Input_On_Handle_On_Idle()
+    public async Task Handler_OnParseInputAsync_NotInputReceivedMessage_Should_Throw_ArgumentException()
     {
         // Arrange.
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+
         Mock<IInputProvider> inputProviderMock = new();
+        inputProviderMock.Setup(provider => provider.TryParseCommand(It.IsAny<string>(), out It.Ref<Command?>.IsAny)).Returns(true);
+
+        EmptyMessage emptyMessage = new();
         CancellationTokenSource cancellationTokenSource = new();
-        Handler handler = new(inputProviderMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
-        // Act.
-        await handler.OnIdleAsync(cancellationTokenSource.Token);
-
-        // Assert.
-        inputProviderMock.Verify(provider => provider.GetUserInputAsync(It.IsAny<CancellationToken>()), Times.Once);
+        // Act & Assert.
+        await Assert.ThrowsAsync<ArgumentException>(async () => await handler.OnParseInputAsync(emptyMessage, cancellationTokenSource.Token).ToArrayAsync());
     }
 
     [Theory]
@@ -144,21 +159,29 @@ public class AgentOrchestratorTests
     {
         // Arrange
         Mock<IHandler> mockHandler = new();
-        mockHandler.Setup(handler => handler.OnIdleAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IMessage>().Object);
-        mockHandler.Setup(handler => handler.OnParseInputAsync(It.IsAny<IMessage>(), It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IMessage>().Object);
-        mockHandler.Setup(handler => handler.OnExecuteCommandAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IMessage>().Object);
-        mockHandler.Setup(handler => handler.OnGenerateAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IMessage>().Object);
-        mockHandler.Setup(handler => handler.OnInvokeExtensionAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IMessage>().Object);
-        mockHandler.Setup(handler => handler.OnHandleErrorAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IMessage>().Object);
-        mockHandler.Setup(handler => handler.OnCleanUpAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IMessage>().Object);
-        mockHandler.Setup(handler => handler.OnPanicAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new Mock<IMessage>().Object);
+        mockHandler.Setup(handler => handler.OnIdleAsync(It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage>().ToAsyncEnumerable());
+        mockHandler.Setup(handler => handler.OnParseInputAsync(It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage>().ToAsyncEnumerable());
+        mockHandler.Setup(handler => handler.OnExecuteCommandAsync(It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage>().ToAsyncEnumerable());
+        mockHandler.Setup(handler => handler.OnGenerateAsync(It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage>().ToAsyncEnumerable());
+        mockHandler.Setup(handler => handler.OnInvokeExtensionAsync(It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage>().ToAsyncEnumerable());
+        mockHandler.Setup(handler => handler.OnHandleErrorAsync(It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage>().ToAsyncEnumerable());
+        mockHandler.Setup(handler => handler.OnCleanUpAsync(It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage>().ToAsyncEnumerable());
+        mockHandler.Setup(handler => handler.OnPanicAsync(It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage>().ToAsyncEnumerable());
 
         Mock<IMessage> mockMessage = new();
         CancellationTokenSource cancellationTokenSource = new();
         Dispatcher dispatcher = new(mockHandler.Object);
 
         // Act.
-        await dispatcher.DispatchAsync(state, mockMessage.Object, cancellationTokenSource.Token);
+        await dispatcher.DispatchAsync(state, mockMessage.Object, cancellationTokenSource.Token).ToArrayAsync();
 
         // Assert.
         if (state == State.Idle)
@@ -175,7 +198,7 @@ public class AgentOrchestratorTests
         }
         else if (state == State.Generate)
         {
-            mockHandler.Verify(handler => handler.OnGenerateAsync(It.IsAny<CancellationToken>()), Times.Once);
+            mockHandler.Verify(handler => handler.OnGenerateAsync(It.IsAny<IMessage>(), It.IsAny<CancellationToken>()), Times.Once);
         }
         else if (state == State.InvokeExtension)
         {
@@ -208,8 +231,10 @@ public class AgentOrchestratorTests
            .Returns(State.Panic);
 
         var mockDispatcher = new Mock<IDispatcher>();
-        mockDispatcher.Setup(dispatch => dispatch.DispatchAsync(State.Idle, It.IsAny<IMessage>(), It.IsAny<CancellationToken>())).ReturnsAsync(idleMessage.Object);
-        mockDispatcher.Setup(dispatch => dispatch.DispatchAsync(State.Panic, It.IsAny<IMessage>(), It.IsAny<CancellationToken>())).ReturnsAsync(panicMessage.Object);
+        mockDispatcher.Setup(dispatch => dispatch.DispatchAsync(State.Idle, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage> { idleMessage.Object }.ToAsyncEnumerable());
+        mockDispatcher.Setup(dispatch => dispatch.DispatchAsync(State.Panic, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage> { panicMessage.Object }.ToAsyncEnumerable());
 
         var cancellationTokenSource = new CancellationTokenSource();
         var orchestrator = new AgentOrchestrator(mockAgent.Object, mockDispatcher.Object);
@@ -222,7 +247,7 @@ public class AgentOrchestratorTests
         mockAgent.Verify(agent => agent.Trigger(idleMessage.Object), Times.Once);
 
         mockDispatcher.Verify(dispatch => dispatch.DispatchAsync(State.Panic, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()), Times.Once);
-        mockAgent.Verify(agent => agent.Trigger(panicMessage.Object), Times.Never);
+        mockAgent.Verify(agent => agent.Trigger(panicMessage.Object), Times.Once);
     }
 
     [Fact]
@@ -238,6 +263,7 @@ public class AgentOrchestratorTests
         await orchestrator.RunAsync(cancellationTokenSource.Token);
 
         // Assert.
+        mockAgent.Verify(agent => agent.Trigger(It.IsAny<IMessage>()), Times.Never);
         mockDispatcher.Verify(dispatch => dispatch.DispatchAsync(It.IsAny<State>(), It.IsAny<IMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 }

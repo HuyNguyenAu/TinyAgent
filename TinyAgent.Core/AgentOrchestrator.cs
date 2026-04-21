@@ -1,4 +1,9 @@
-﻿namespace TinyAgent.Core;
+﻿using OpenAI.Chat;
+using System.ClientModel;
+using System.Runtime.CompilerServices;
+using System.Text;
+
+namespace TinyAgent.Core;
 
 public enum Command
 {
@@ -34,28 +39,84 @@ internal sealed class InputProvider : IInputProvider
     }
 }
 
-public interface IHandler
+public interface IOpenAIProvider
 {
-    Task<IMessage> OnIdleAsync(CancellationToken cancellationToken);
-    Task<IMessage> OnParseInputAsync(IMessage inputReceivedMessage, CancellationToken cancellationToken);
-    Task<IMessage> OnExecuteCommandAsync(CancellationToken cancellationToken);
-    Task<IMessage> OnGenerateAsync(CancellationToken cancellationToken);
-    Task<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken);
-    Task<IMessage> OnHandleErrorAsync(CancellationToken cancellationToken);
-    Task<IMessage> OnCleanUpAsync(CancellationToken cancellationToken);
-    Task<IMessage> OnPanicAsync(CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, CancellationToken cancellationToken);
 }
 
-internal sealed class Handler(IInputProvider inputProvider) : IHandler
+internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
 {
-    public async Task<IMessage> OnIdleAsync(CancellationToken cancellationToken)
+    public async IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        AsyncCollectionResult<StreamingChatCompletionUpdate> updates =
+            client.CompleteChatStreamingAsync([new UserChatMessage(prompt)], cancellationToken: cancellationToken);
+
+        StringBuilder content = new();
+
+        var toolNames = new Dictionary<int, string>();
+        var toolArguments = new Dictionary<int, StringBuilder>();
+
+        await foreach (StreamingChatCompletionUpdate update in updates)
+        {
+            foreach (ChatMessageContentPart part in update.ContentUpdate)
+            {
+                content.Append(part.Text);
+
+                yield return new TextChunkReceivedMessage(part.Text);
+            }
+
+            foreach (StreamingChatToolCallUpdate toolUpdate in update.ToolCallUpdates)
+            {
+                if (toolUpdate.FunctionName is not null)
+                {
+                    toolNames[toolUpdate.Index] = toolUpdate.FunctionName;
+                }
+
+                if (!toolArguments.ContainsKey(toolUpdate.Index))
+                {
+                    toolArguments[toolUpdate.Index] = new StringBuilder();
+                }
+
+                toolArguments[toolUpdate.Index].Append(toolUpdate.FunctionArgumentsUpdate);
+            }
+
+            if (update.FinishReason == ChatFinishReason.Stop)
+            {
+                yield return new FinalOutputMessageReceived(content.ToString());
+            }
+            else if (update.FinishReason == ChatFinishReason.ToolCalls)
+            {
+                foreach (var index in toolNames.Keys)
+                {
+                    yield return new ExtensionCallMessage(toolNames[index], toolArguments[index].ToString());
+                }
+            }
+        }
+    }
+}
+
+public interface IHandler
+{
+    IAsyncEnumerable<IMessage> OnIdleAsync(CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> OnParseInputAsync(IMessage message, CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> OnExecuteCommandAsync(CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> OnGenerateAsync(IMessage message, CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> OnHandleErrorAsync(CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> OnCleanUpAsync(CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> OnPanicAsync(CancellationToken cancellationToken);
+}
+
+internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider) : IHandler
+{
+    public async IAsyncEnumerable<IMessage> OnIdleAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         string userInput = await inputProvider.GetUserInputAsync(cancellationToken);
 
-        return new InputReceivedMessage(userInput);
+        yield return new InputReceivedMessage(userInput);
     }
 
-    public Task<IMessage> OnParseInputAsync(IMessage message, CancellationToken cancellationToken)
+    public async IAsyncEnumerable<IMessage> OnParseInputAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (message is not InputReceivedMessage inputReceivedMessage)
         {
@@ -67,36 +128,49 @@ internal sealed class Handler(IInputProvider inputProvider) : IHandler
             throw new NotImplementedException();
         }
 
-        return Task.FromResult<IMessage>(new PromptReceivedMessage(inputReceivedMessage.Content));
+        yield return new PromptReceivedMessage(inputReceivedMessage.Content);
     }
 
-    public Task<IMessage> OnExecuteCommandAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-    public Task<IMessage> OnGenerateAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-    public Task<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-    public Task<IMessage> OnHandleErrorAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-    public Task<IMessage> OnCleanUpAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-    public Task<IMessage> OnPanicAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+    public IAsyncEnumerable<IMessage> OnExecuteCommandAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+
+    public async IAsyncEnumerable<IMessage> OnGenerateAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (message is not PromptReceivedMessage promptReceivedMessage)
+        {
+            throw new ArgumentException($"Expected message of type {nameof(PromptReceivedMessage)} but received {message.GetType().Name}");
+        }
+
+        await foreach (IMessage streamMessage in openAIProvider.StreamPromptAsync(promptReceivedMessage.Content, cancellationToken))
+        {
+            yield return streamMessage;
+        }
+    }
+
+    public IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+    public IAsyncEnumerable<IMessage> OnHandleErrorAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+    public IAsyncEnumerable<IMessage> OnCleanUpAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+    public IAsyncEnumerable<IMessage> OnPanicAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
 }
 
 public sealed class UnhandledStateException(State state) : Exception($"Failed to dispatch state for unhandled state: {state}");
 
 public interface IDispatcher
 {
-    Task<IMessage> DispatchAsync(State state, IMessage message, CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> DispatchAsync(State state, IMessage message, CancellationToken cancellationToken);
 }
 
 internal sealed class Dispatcher(IHandler handler) : IDispatcher
 {
-    public async Task<IMessage> DispatchAsync(State state, IMessage message, CancellationToken cancellationToken) => state switch
+    public IAsyncEnumerable<IMessage> DispatchAsync(State state, IMessage message, CancellationToken cancellationToken) => state switch
     {
-        State.Idle => await handler.OnIdleAsync(cancellationToken),
-        State.ParseInput => await handler.OnParseInputAsync(message, cancellationToken),
-        State.ExecuteCommand => await handler.OnExecuteCommandAsync(cancellationToken),
-        State.Generate => await handler.OnGenerateAsync(cancellationToken),
-        State.InvokeExtension => await handler.OnInvokeExtensionAsync(cancellationToken),
-        State.HandleError => await handler.OnHandleErrorAsync(cancellationToken),
-        State.CleanUp => await handler.OnCleanUpAsync(cancellationToken),
-        State.Panic => await handler.OnPanicAsync(cancellationToken),
+        State.Idle => handler.OnIdleAsync(cancellationToken),
+        State.ParseInput => handler.OnParseInputAsync(message, cancellationToken),
+        State.ExecuteCommand => handler.OnExecuteCommandAsync(cancellationToken),
+        State.Generate => handler.OnGenerateAsync(message, cancellationToken),
+        State.InvokeExtension => handler.OnInvokeExtensionAsync(cancellationToken),
+        State.HandleError => handler.OnHandleErrorAsync(cancellationToken),
+        State.CleanUp => handler.OnCleanUpAsync(cancellationToken),
+        State.Panic => handler.OnPanicAsync(cancellationToken),
         _ => throw new UnhandledStateException(state)
     };
 }
@@ -110,16 +184,24 @@ internal class AgentOrchestrator(IAgent agent, IDispatcher dispatcher)
         while (!cancellationToken.IsCancellationRequested)
         {
             State currentState = agent.CurrentState.Identity;
-            IMessage nextMessage = await dispatcher.DispatchAsync(currentState, previousMessage, cancellationToken);
+
+            await foreach (IMessage message in dispatcher.DispatchAsync(currentState, previousMessage, cancellationToken))
+            {
+                if (message is TextChunkReceivedMessage textChunkReceivedMessage)
+                {
+                    // Update UI.
+                    continue;
+                }
+
+                agent.Trigger(message);
+
+                previousMessage = message;
+            }
 
             if (currentState == State.Panic)
             {
                 break;
             }
-
-            agent.Trigger(nextMessage);
-
-            previousMessage = nextMessage;
 
             await Task.Yield();
         }
