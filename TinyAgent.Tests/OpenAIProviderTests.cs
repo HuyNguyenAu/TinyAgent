@@ -11,23 +11,28 @@ public class OpenAIProviderTests
 {
     private readonly Fixture _fixture = new();
 
-    [Fact]
-    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutput()
+    private List<StreamingChatCompletionUpdate> CreateStreamingChatCompletionUpdates(ChatFinishReason finishReason)
     {
-        // Arrange.
 #pragma warning disable OPENAI001
 
-        List<StreamingChatCompletionUpdate> streamingChatCompletionUpdates = [
+        return [
             OpenAIChatModelFactory.StreamingChatCompletionUpdate(contentUpdate: [
                 ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
             ], role: ChatMessageRole.User),
             OpenAIChatModelFactory.StreamingChatCompletionUpdate(contentUpdate: [
                 ChatMessageContentPart.CreateTextPart(_fixture.Create<string>()),
                 ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
-            ], role: ChatMessageRole.Assistant, finishReason: ChatFinishReason.Stop),
+            ], role: ChatMessageRole.Assistant, finishReason: finishReason),
         ];
 
 #pragma warning restore OPENAI001
+    }
+
+    [Fact]
+    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutput()
+    {
+        // Arrange.
+        List<StreamingChatCompletionUpdate> streamingChatCompletionUpdates = CreateStreamingChatCompletionUpdates(ChatFinishReason.Stop);
 
         Mock<ChatClient> mockClient = new();
         mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
@@ -57,19 +62,7 @@ public class OpenAIProviderTests
     public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_LengthLimitReached()
     {
         // Arrange.
-#pragma warning disable OPENAI001
-
-        List<StreamingChatCompletionUpdate> streamingChatCompletionUpdates = [
-            OpenAIChatModelFactory.StreamingChatCompletionUpdate(contentUpdate: [
-                ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
-            ], role: ChatMessageRole.User),
-            OpenAIChatModelFactory.StreamingChatCompletionUpdate(contentUpdate: [
-                ChatMessageContentPart.CreateTextPart(_fixture.Create<string>()),
-                ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
-            ], role: ChatMessageRole.Assistant, finishReason: ChatFinishReason.Length),
-        ];
-
-#pragma warning restore OPENAI001
+        List<StreamingChatCompletionUpdate> streamingChatCompletionUpdates = CreateStreamingChatCompletionUpdates(ChatFinishReason.Length);
 
         Mock<ChatClient> mockClient = new();
         mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
