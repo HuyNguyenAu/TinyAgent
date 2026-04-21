@@ -101,9 +101,8 @@ public class HandlerTests
         await Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(State.ParseInput, emptyMessage, cancellationTokenSource.Token).ToArrayAsync());
     }
 
-
     [Fact]
-    public async Task Handler_HandleAsync_GenerateState_Should_Return_Messages()
+    public async Task Handler_HandleAsync_GenerateState_TextChunkReceivedMessage_Should_Return_Messages()
     {
         // Arrange.
         IMessage[] expectedMessages = [.. _fixture.CreateMany<TextChunkReceivedMessage>()];
@@ -123,6 +122,71 @@ public class HandlerTests
 
         // Assert.
         Assert.Equal(expectedMessages.Length, messages.Length);
+
+        foreach (IMessage message in messages)
+        {
+            Assert.IsAssignableFrom<TextChunkReceivedMessage>(message);
+        }
+    }
+
+    [Fact]
+    public async Task Handler_HandleAsync_GenerateState_ToolCallReceivedMessage_Should_Return_ExtensionCallMessage()
+    {
+        // Arrange.
+        IMessage[] expectedMessages = [_fixture.Create<ToolCallReceivedMessage>()];
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+        openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(expectedMessages.ToAsyncEnumerable());
+
+        Mock<IInputProvider> inputProviderMock = new();
+        Mock<ILogger> loggerMock = new();
+
+        PromptReceivedMessage promptReceivedMessage = new(Content: _fixture.Create<string>());
+        CancellationTokenSource cancellationTokenSource = new();
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] messages = await handler.HandleAsync(State.Generate, promptReceivedMessage, cancellationTokenSource.Token).ToArrayAsync();
+
+        // Assert.
+        Assert.Equal(expectedMessages.Length, messages.Length);
+
+        Assert.IsType<ExtensionCallMessage>(messages[0]);
+
+        ExtensionCallMessage extensionCallMessage = (ExtensionCallMessage)messages[0];
+
+        Assert.Equal(extensionCallMessage.ToolName, extensionCallMessage.ToolName);
+        Assert.Equal(extensionCallMessage.Arguments, extensionCallMessage.Arguments);
+    }
+
+    [Fact]
+    public async Task Handler_HandleAsync_GenerateState_LengthLimitReachedMessage_Should_Return_OperationSucceededMessage()
+    {
+        // Arrange.
+        IMessage[] expectedMessages = [_fixture.Create<LengthLimitReachedMessage>()];
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+        openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(expectedMessages.ToAsyncEnumerable());
+
+        Mock<IInputProvider> inputProviderMock = new();
+        Mock<ILogger> loggerMock = new();
+
+        PromptReceivedMessage promptReceivedMessage = new(Content: _fixture.Create<string>());
+        CancellationTokenSource cancellationTokenSource = new();
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] messages = await handler.HandleAsync(State.Generate, promptReceivedMessage, cancellationTokenSource.Token).ToArrayAsync();
+
+        // Assert.
+        Assert.Equal(expectedMessages.Length + 1, messages.Length);
+
+        Assert.IsType<LengthLimitReachedMessage>(messages[0]);
+        Assert.IsType<OperationSucceededMessage>(messages[1]);
+
+        LengthLimitReachedMessage limitReachedMessage = (LengthLimitReachedMessage)messages[0];
+
+        Assert.Equal(limitReachedMessage.Content, limitReachedMessage.Content);
     }
 
     [Fact]

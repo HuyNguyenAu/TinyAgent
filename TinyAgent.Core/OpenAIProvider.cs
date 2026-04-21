@@ -5,6 +5,11 @@ using System.Text;
 
 namespace TinyAgent.Core;
 
+public sealed record TextChunkReceivedMessage(string Content) : Message;
+public sealed record LengthLimitReachedMessage(string Content) : Message;
+public sealed record FinalOutputMessageReceived(string Content) : Message;
+public sealed record ToolCallReceivedMessage(string ToolName, string Arguments) : Message;
+
 public interface IOpenAIProvider
 {
     IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, CancellationToken cancellationToken);

@@ -17,6 +17,18 @@ public sealed class TransitionException(State currentState, string type, string[
 public sealed class TriggerException(State currentState, IMessage message, Exception? inner = null)
     : Exception($"Failed to process message {message.GetType().Name} in state {currentState}", inner);
 
+public sealed record InputReceivedMessage(string Content) : Message;
+public sealed record CommandReceivedMessage(string Command, string[] Args) : Message;
+public sealed record PromptReceivedMessage(string Content) : Message;
+public sealed record ExtensionCallMessage(string ToolName, string Arguments) : Message;
+public sealed record ExtensionResultMessage(string Content) : Message;
+public sealed record OperationSucceededMessage() : Message;
+public sealed record OperationFailedMessage(string Reason, Exception? Exception = null) : Message;
+public sealed record RetryRequestedMessage() : Message;
+public sealed record AbortRequestedMessage() : Message;
+public sealed record ResetRequestedMessage() : Message;
+public sealed record CriticalFailureMessage(string Reason, Exception Exception) : Message;
+
 public interface IState
 {
     public State Identity { get; }
