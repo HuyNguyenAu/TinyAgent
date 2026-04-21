@@ -191,7 +191,7 @@ internal sealed class Agent(ILogger logger) : IAgent
 
             CurrentState = nextState;
 
-            logger.LogInformation(
+            logger.LogDebug(
                 "Transitioned to state {State} on message {MessageType}",
                 CurrentState.Identity,
                 message.GetType().Name

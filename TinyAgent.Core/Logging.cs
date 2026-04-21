@@ -25,7 +25,7 @@ internal sealed class Logger<T>(ILoggerFactory loggerFactory) : ILogger
     {
         if (logger.IsEnabled(LogLevel.Information))
         {
-            logger.LogInformation(message, args);
+            logger.LogDebug(message, args);
         }
     }
 

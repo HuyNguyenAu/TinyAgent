@@ -18,7 +18,7 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger logger)
 
             await foreach (IMessage message in messages.WithCancellation(cancellationToken))
             {
-                logger.LogInformation(
+                logger.LogDebug(
                     "Received message of type {MessageType} in state {State}",
                     message.GetType().Name,
                     currentState
