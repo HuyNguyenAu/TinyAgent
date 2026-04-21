@@ -17,7 +17,7 @@ public class AgentOrchestratorTests
     [InlineData(State.Panic)]
     public async Task Dispatcher_DispatchAsync_Should_Call_Correct_Handler(State state)
     {
-        // Arrange
+        // Arrange.
         Mock<IHandler> mockHandler = new();
         mockHandler.Setup(handler => handler.OnIdleAsync(It.IsAny<CancellationToken>()))
             .Returns(AsyncEnumerable.Empty<IMessage>());

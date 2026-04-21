@@ -1,7 +1,6 @@
 ﻿using OpenAI.Chat;
 using System.ClientModel;
 using System.Runtime.CompilerServices;
-using System.Text;
 
 namespace TinyAgent.Core;
 
@@ -17,46 +16,51 @@ internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
         AsyncCollectionResult<StreamingChatCompletionUpdate> updates =
             client.CompleteChatStreamingAsync([new UserChatMessage(prompt)], cancellationToken: cancellationToken);
 
-        StringBuilder content = new();
-
-        var toolNames = new Dictionary<int, string>();
-        var toolArguments = new Dictionary<int, StringBuilder>();
+        //var toolNames = new Dictionary<int, string>();
+        //var toolArguments = new Dictionary<int, StringBuilder>();
 
         await foreach (StreamingChatCompletionUpdate update in updates)
         {
-            foreach (ChatMessageContentPart part in update.ContentUpdate)
+            for (int i = 0; i < update.ContentUpdate.Count; i++)
             {
-                content.Append(part.Text);
+                ChatMessageContentPart part = update.ContentUpdate[i];
+                bool isLastPart = i >= update.ContentUpdate.Count - 1;
 
-                yield return new TextChunkReceivedMessage(part.Text);
-            }
-
-            foreach (StreamingChatToolCallUpdate toolUpdate in update.ToolCallUpdates)
-            {
-                if (toolUpdate.FunctionName is not null)
+                if (update.FinishReason is null || !isLastPart)
                 {
-                    toolNames[toolUpdate.Index] = toolUpdate.FunctionName;
+                    yield return new TextChunkReceivedMessage(part.Text);
                 }
-
-                if (!toolArguments.ContainsKey(toolUpdate.Index))
+                else if (update.FinishReason == ChatFinishReason.Length)
                 {
-                    toolArguments[toolUpdate.Index] = new StringBuilder();
+                    yield return new LengthLimitReachedMessage(part.Text);
                 }
-
-                toolArguments[toolUpdate.Index].Append(toolUpdate.FunctionArgumentsUpdate);
-            }
-
-            if (update.FinishReason == ChatFinishReason.Stop)
-            {
-                yield return new FinalOutputMessageReceived(content.ToString());
-            }
-            else if (update.FinishReason == ChatFinishReason.ToolCalls)
-            {
-                foreach (var index in toolNames.Keys)
+                else if (update.FinishReason == ChatFinishReason.Stop)
                 {
-                    yield return new ExtensionCallMessage(toolNames[index], toolArguments[index].ToString());
+                    yield return new FinalOutputMessageReceived(part.Text);
                 }
             }
+
+            //foreach (StreamingChatToolCallUpdate toolUpdate in update.ToolCallUpdates)
+            //{
+            //    if (toolUpdate.FunctionName is not null)
+            //    {
+            //        toolNames[toolUpdate.Index] = toolUpdate.FunctionName;
+            //    }
+
+            //    if (!toolArguments.ContainsKey(toolUpdate.Index))
+            //    {
+            //        toolArguments[toolUpdate.Index] = new StringBuilder();
+            //    }
+
+            //    toolArguments[toolUpdate.Index].Append(toolUpdate.FunctionArgumentsUpdate);
+            //}
+
+            //if (update.FinishReason == ChatFinishReason.ToolCalls)
+            //{
+            //    foreach (int index in toolNames.Keys)
+            //    {
+            //        yield return new ExtensionCallMessage(toolNames[index], toolArguments[index].ToString());
+            //    }
         }
     }
 }

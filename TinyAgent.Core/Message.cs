@@ -27,3 +27,4 @@ public record CriticalFailureMessage(string Reason, Exception Exception) : Messa
 
 // OpenAI provider messages.
 public record TextChunkReceivedMessage(string Content) : Message;
+public record LengthLimitReachedMessage(string Content) : Message;
