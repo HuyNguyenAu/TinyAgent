@@ -14,8 +14,9 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger logger)
         while (!cancellationToken.IsCancellationRequested)
         {
             State currentState = agent.CurrentState.Identity;
+            IAsyncEnumerable<IMessage> messages = handler.HandleAsync(currentState, previousMessage, cancellationToken);
 
-            await foreach (IMessage message in handler.HandleAsync(currentState, previousMessage, cancellationToken))
+            await foreach (IMessage message in messages.WithCancellation(cancellationToken))
             {
                 logger.LogInformation(
                     "Received message of type {MessageType} in state {State}",

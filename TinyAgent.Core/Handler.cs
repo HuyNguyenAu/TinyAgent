@@ -4,24 +4,24 @@ namespace TinyAgent.Core;
 
 public interface IHandler
 {
-    IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage previousMessage, CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken);
 }
 
 internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider, ILogger logger) : IHandler
 {
-    public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage previousMessage, CancellationToken cancellationToken)
+    public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken)
     {
         logger.LogInformation("Handling state: {State}", state);
 
         return state switch
         {
             State.Idle => OnIdleAsync(cancellationToken),
-            State.ParseInput => OnParseInputAsync(previousMessage, cancellationToken),
+            State.ParseInput => OnParseInputAsync(message, cancellationToken),
             State.ExecuteCommand => OnExecuteCommandAsync(cancellationToken),
-            State.Generate => OnGenerateAsync(previousMessage, cancellationToken),
+            State.Generate => OnGenerateAsync(message, cancellationToken),
             State.InvokeExtension => OnInvokeExtensionAsync(cancellationToken),
             State.HandleError => OnHandleErrorAsync(cancellationToken),
-            State.CleanUp => OnCleanUpAsync(cancellationToken),
+            State.CleanUp => OnCleanUpAsync(message, cancellationToken),
             State.Panic => OnPanicAsync(cancellationToken),
             _ => throw new InvalidOperationException($"Unhandled state: {state}")
         };
@@ -30,6 +30,7 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
     private async IAsyncEnumerable<IMessage> OnIdleAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         string userInput = await inputProvider.GetUserInputAsync(cancellationToken);
+       
         yield return new InputReceivedMessage(userInput);
     }
 
@@ -65,6 +66,16 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
 
     private IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
     private IAsyncEnumerable<IMessage> OnHandleErrorAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-    private IAsyncEnumerable<IMessage> OnCleanUpAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+    
+    private async IAsyncEnumerable<IMessage> OnCleanUpAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (message is not OperationSucceededMessage operationSucceededMessage && message is not AbortRequestedMessage abortRequestedMessage)
+        {
+            throw new ArgumentException($"Expected message of type {nameof(OperationSucceededMessage)} or {nameof(AbortRequestedMessage)} but received {message.GetType().Name}");
+        }
+
+        yield return new ResetRequestedMessage();
+    }
+    
     private IAsyncEnumerable<IMessage> OnPanicAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
 }
