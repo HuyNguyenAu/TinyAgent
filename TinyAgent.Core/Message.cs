@@ -25,5 +25,5 @@ public record AbortRequestedMessage() : Message;
 public record ResetRequestedMessage() : Message;
 public record CriticalFailureMessage(string Reason, Exception Exception) : Message;
 
-// Orchestrator messages.
+// OpenAI provider messages.
 public record TextChunkReceivedMessage(string Content) : Message;

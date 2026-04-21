@@ -20,23 +20,24 @@ public class AgentOrchestratorTests
         // Arrange
         Mock<IHandler> mockHandler = new();
         mockHandler.Setup(handler => handler.OnIdleAsync(It.IsAny<CancellationToken>()))
-            .Returns(new List<IMessage>().ToAsyncEnumerable());
+            .Returns(AsyncEnumerable.Empty<IMessage>());
         mockHandler.Setup(handler => handler.OnParseInputAsync(It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
-            .Returns(new List<IMessage>().ToAsyncEnumerable());
+            .Returns(AsyncEnumerable.Empty<IMessage>());
         mockHandler.Setup(handler => handler.OnExecuteCommandAsync(It.IsAny<CancellationToken>()))
-            .Returns(new List<IMessage>().ToAsyncEnumerable());
+            .Returns(AsyncEnumerable.Empty<IMessage>());
         mockHandler.Setup(handler => handler.OnGenerateAsync(It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
-            .Returns(new List<IMessage>().ToAsyncEnumerable());
+            .Returns(AsyncEnumerable.Empty<IMessage>());
         mockHandler.Setup(handler => handler.OnInvokeExtensionAsync(It.IsAny<CancellationToken>()))
-            .Returns(new List<IMessage>().ToAsyncEnumerable());
+            .Returns(AsyncEnumerable.Empty<IMessage>());
         mockHandler.Setup(handler => handler.OnHandleErrorAsync(It.IsAny<CancellationToken>()))
-            .Returns(new List<IMessage>().ToAsyncEnumerable());
+            .Returns(AsyncEnumerable.Empty<IMessage>());
         mockHandler.Setup(handler => handler.OnCleanUpAsync(It.IsAny<CancellationToken>()))
-            .Returns(new List<IMessage>().ToAsyncEnumerable());
+            .Returns(AsyncEnumerable.Empty<IMessage>());
         mockHandler.Setup(handler => handler.OnPanicAsync(It.IsAny<CancellationToken>()))
-            .Returns(new List<IMessage>().ToAsyncEnumerable());
-
+            .Returns(AsyncEnumerable.Empty<IMessage>());
+        
         Mock<IMessage> mockMessage = new();
+        
         CancellationTokenSource cancellationTokenSource = new();
         Dispatcher dispatcher = new(mockHandler.Object);
 
