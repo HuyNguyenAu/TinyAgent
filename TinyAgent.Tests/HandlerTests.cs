@@ -10,7 +10,7 @@ public class HandlerTests
     private readonly Fixture _fixture = new();
 
     [Fact]
-    public async Task Handler_OnIdleAsync_Should_Return_InputReceivedMessage()
+    public async Task Handler_HandleAsync_IdleState_Should_Return_InputReceivedMessage()
     {
         // Arrange.
         string expectedInput = _fixture.Create<string>();
@@ -24,7 +24,7 @@ public class HandlerTests
         Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
         // Act.
-        IMessage[] messages = await handler.OnIdleAsync(cancellationTokenSource.Token).ToArrayAsync();
+        IMessage[] messages = await handler.HandleAsync(State.Idle, new EmptyMessage(), cancellationTokenSource.Token).ToArrayAsync();
 
         // Assert.
         Assert.Single(messages);
@@ -36,7 +36,7 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task Handler_OnParseInputAsync_IsCommand_Should_Throw_NotImplementedException()
+    public async Task Handler_HandleAsync_ParseInputState_IsCommand_Should_Throw_NotImplementedException()
     {
         // Arrange.
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -49,11 +49,11 @@ public class HandlerTests
         Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
         // Act & Assert.
-        await Assert.ThrowsAsync<NotImplementedException>(async () => await handler.OnParseInputAsync(inputReceivedMessage, cancellationTokenSource.Token).ToArrayAsync());
+        await Assert.ThrowsAsync<NotImplementedException>(async () => await handler.HandleAsync(State.ParseInput, inputReceivedMessage, cancellationTokenSource.Token).ToArrayAsync());
     }
 
     [Fact]
-    public async Task Handler_OnParseInputAsync_NotCommand_Should_Return_PromptReceivedMessage()
+    public async Task Handler_HandleAsync_ParseInputState_NotCommand_Should_Return_PromptReceivedMessage()
     {
         // Arrange.
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -66,7 +66,7 @@ public class HandlerTests
         Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
         // Act.
-        IMessage[] messages = await handler.OnParseInputAsync(inputReceivedMessage, cancellationTokenSource.Token).ToArrayAsync();
+        IMessage[] messages = await handler.HandleAsync(State.ParseInput, inputReceivedMessage, cancellationTokenSource.Token).ToArrayAsync();
 
         // Assert.
         Assert.Single(messages);
@@ -78,7 +78,7 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task Handler_OnParseInputAsync_NotInputReceivedMessage_Should_Throw_ArgumentException()
+    public async Task Handler_HandleAsync_ParseInputState_NotInputReceivedMessage_Should_Throw_ArgumentException()
     {
         // Arrange.
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -91,12 +91,12 @@ public class HandlerTests
         Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
         // Act & Assert.
-        await Assert.ThrowsAsync<ArgumentException>(async () => await handler.OnParseInputAsync(emptyMessage, cancellationTokenSource.Token).ToArrayAsync());
+        await Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(State.ParseInput, emptyMessage, cancellationTokenSource.Token).ToArrayAsync());
     }
 
 
     [Fact]
-    public async Task Handler_OnGenerateAsync_Should_Return_Message()
+    public async Task Handler_HandleAsync_GenerateState_Should_Return_Message()
     {
         // Arrange.
         IMessage[] expectedMessages = [.. _fixture.CreateMany<TextChunkReceivedMessage>()];
@@ -110,14 +110,14 @@ public class HandlerTests
         Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
         // Act.
-        IMessage[] messages = await handler.OnGenerateAsync(promptReceivedMessage, cancellationTokenSource.Token).ToArrayAsync();
+        IMessage[] messages = await handler.HandleAsync(State.Generate, promptReceivedMessage, cancellationTokenSource.Token).ToArrayAsync();
 
         // Assert.
         Assert.Equal(expectedMessages.Length, messages.Length);
     }
 
     [Fact]
-    public async Task Handler_OnGenerateAsync_NotPromptReceivedMessage_Should_Throw_ArgumentException()
+    public async Task Handler_HandleAsync_GenerateState_NotPromptReceivedMessage_Should_Throw_ArgumentException()
     {
         // Arrange.
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -128,6 +128,6 @@ public class HandlerTests
         Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object);
 
         // Act & Assert.
-        await Assert.ThrowsAsync<ArgumentException>(async () => await handler.OnGenerateAsync(emptyMessage, cancellationTokenSource.Token).ToArrayAsync());
+        await Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(State.Generate, emptyMessage, cancellationTokenSource.Token).ToArrayAsync());
     }
 }
