@@ -33,32 +33,36 @@ internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
                 toolCall.Args.Append(toolUpdate.FunctionArgumentsUpdate);
             }
 
-            for (int i = 0; i < update.ContentUpdate.Count; i++)
+            bool isFinishReasonStopOrLength = update.FinishReason == ChatFinishReason.Length || update.FinishReason == ChatFinishReason.Stop;
+
+            foreach (ChatMessageContentPart part in update.ContentUpdate)
             {
-                ChatMessageContentPart part = update.ContentUpdate[i];
-                bool isLastPart = i >= update.ContentUpdate.Count - 1;
+                if (isFinishReasonStopOrLength && part == update.ContentUpdate.LastOrDefault())
+                {
+                    continue;
+                }
 
-                if (update.FinishReason is null || !isLastPart)
-                {
-                    yield return new TextChunkReceivedMessage(part.Text);
-                }
-                else if (update.FinishReason == ChatFinishReason.ToolCalls)
-                {
-                    foreach (int index in toolCalls.Keys)
-                    {
-                        (StringBuilder name, StringBuilder args) = toolCalls[index];
+                yield return new TextChunkReceivedMessage(part.Text);
+            }
 
-                        yield return new ExtensionCallMessage(name.ToString(), args.ToString());
-                    }
-                }
-                else if (update.FinishReason == ChatFinishReason.Length)
+            string finalContentPart = update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty;
+
+            if (update.FinishReason == ChatFinishReason.ToolCalls)
+            {
+                foreach (int index in toolCalls.Keys)
                 {
-                    yield return new LengthLimitReachedMessage(part.Text);
+                    (StringBuilder name, StringBuilder args) = toolCalls[index];
+
+                    yield return new ExtensionCallMessage(name.ToString(), args.ToString());
                 }
-                else if (update.FinishReason == ChatFinishReason.Stop)
-                {
-                    yield return new FinalOutputMessageReceived(part.Text);
-                }
+            }
+            else if (update.FinishReason == ChatFinishReason.Length)
+            {
+                yield return new LengthLimitReachedMessage(finalContentPart);
+            }
+            else if (update.FinishReason == ChatFinishReason.Stop)
+            {
+                yield return new FinalOutputMessageReceived(finalContentPart);
             }
         }
     }

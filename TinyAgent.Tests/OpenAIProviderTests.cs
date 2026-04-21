@@ -47,9 +47,6 @@ public class OpenAIProviderTests
                 ]
             ),
             OpenAIChatModelFactory.StreamingChatCompletionUpdate(
-                contentUpdate: [
-                    ChatMessageContentPart.CreateTextPart(_fixture.Create<string>())
-                ],
                 toolCallUpdates: [
                     OpenAIChatModelFactory.StreamingChatToolCallUpdate(
                         index: 0,
