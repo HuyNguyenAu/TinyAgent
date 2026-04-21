@@ -11,7 +11,7 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
 {
     public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage previousMessage, CancellationToken cancellationToken)
     {
-        logger.LogDebug("Handling state: {State}", state);
+        logger.LogInformation("Handling state: {State}", state);
 
         return state switch
         {

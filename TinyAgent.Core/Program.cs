@@ -9,7 +9,7 @@ namespace TinyAgent.Core;
 
 class Program
 {
-    static async Task Main()
+    static void Main()
     {
         using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
         {
@@ -40,7 +40,7 @@ class Program
 
         try
         {
-            await orchestrator.RunAsync(cancellationTokenSource.Token);
+            orchestrator.RunAsync(cancellationTokenSource.Token).GetAwaiter().GetResult();
         }
         catch (Exception ex)
         {

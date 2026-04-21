@@ -17,7 +17,7 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger logger)
 
             await foreach (IMessage message in handler.HandleAsync(currentState, previousMessage, cancellationToken))
             {
-                logger.LogDebug(
+                logger.LogInformation(
                     "Received message of type {MessageType} in state {State}",
                     message.GetType().Name,
                     currentState
