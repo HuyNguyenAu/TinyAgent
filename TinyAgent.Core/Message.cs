@@ -17,7 +17,6 @@ public record CommandReceivedMessage(string Command, string[] Args) : Message;
 public record PromptReceivedMessage(string Content) : Message;
 public record ExtensionCallMessage(string ToolName, string Arguments) : Message;
 public record ExtensionResultMessage(string Content) : Message;
-public record FinalOutputMessageReceived(string Content) : Message;
 public record OperationSucceededMessage() : Message;
 public record OperationFailedMessage(string Reason, Exception? Exception = null) : Message;
 public record RetryRequestedMessage() : Message;
@@ -28,3 +27,4 @@ public record CriticalFailureMessage(string Reason, Exception Exception) : Messa
 // OpenAI provider messages.
 public record TextChunkReceivedMessage(string Content) : Message;
 public record LengthLimitReachedMessage(string Content) : Message;
+public record FinalOutputMessageReceived(string Content) : Message;

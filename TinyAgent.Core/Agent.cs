@@ -87,7 +87,7 @@ internal sealed class GenerateState : IState
         {
             return new InvokeExtensionState();
         }
-        else if (message is FinalOutputMessageReceived)
+        else if (message is OperationSucceededMessage)
         {
             return new CleanUpState();
         }

@@ -149,7 +149,7 @@ public class AgentTests
 
                 Assert.Equal(State.InvokeExtension, agent.CurrentState.Identity);
             }
-            else if (message.Type == nameof(FinalOutputMessageReceived))
+            else if (message.Type == nameof(OperationSucceededMessage))
             {
                 agent.Trigger(message);
 

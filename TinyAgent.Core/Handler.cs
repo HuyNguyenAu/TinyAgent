@@ -69,7 +69,7 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
     
     private async IAsyncEnumerable<IMessage> OnCleanUpAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (message is not OperationSucceededMessage operationSucceededMessage && message is not AbortRequestedMessage abortRequestedMessage)
+        if (message is not OperationSucceededMessage && message is not AbortRequestedMessage)
         {
             throw new ArgumentException($"Expected message of type {nameof(OperationSucceededMessage)} or {nameof(AbortRequestedMessage)} but received {message.GetType().Name}");
         }
