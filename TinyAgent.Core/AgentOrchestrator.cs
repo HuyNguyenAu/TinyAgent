@@ -5,7 +5,7 @@ public interface IAgentOrchestrator
     Task RunAsync(CancellationToken cancellationToken);
 }
 
-internal class AgentOrchestrator(IAgent agent, IHandler handler) : IAgentOrchestrator
+internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger logger) : IAgentOrchestrator
 {
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -17,6 +17,12 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler) : IAgentOrchest
 
             await foreach (IMessage message in handler.HandleAsync(currentState, previousMessage, cancellationToken))
             {
+                logger.LogDebug(
+                    "Received message of type {MessageType} in state {State}",
+                    message.GetType().Name,
+                    currentState
+                );
+
                 if (message is TextChunkReceivedMessage)
                 {
                     continue;
@@ -31,8 +37,6 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler) : IAgentOrchest
             {
                 break;
             }
-
-            await Task.Yield();
         }
     }
 }

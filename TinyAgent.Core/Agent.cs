@@ -174,7 +174,7 @@ public interface IAgent
     public void Trigger(IMessage message);
 }
 
-internal sealed class Agent : IAgent
+internal sealed class Agent(ILogger logger) : IAgent
 {
     public IState CurrentState { get; private set; } = new IdleState();
 
@@ -190,6 +190,12 @@ internal sealed class Agent : IAgent
             }
 
             CurrentState = nextState;
+
+            logger.LogDebug(
+                "Transitioned to state {State} on message {MessageType}",
+                CurrentState.Identity,
+                message.GetType().Name
+            );
         }
         catch (Exception e)
         {

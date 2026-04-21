@@ -7,10 +7,12 @@ public interface IHandler
     IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage previousMessage, CancellationToken cancellationToken);
 }
 
-internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider) : IHandler
+internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider, ILogger logger) : IHandler
 {
     public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage previousMessage, CancellationToken cancellationToken)
     {
+        logger.LogDebug("Handling state: {State}", state);
+
         return state switch
         {
             State.Idle => OnIdleAsync(cancellationToken),

@@ -1,4 +1,5 @@
 using AutoFixture;
+using Moq;
 using TinyAgent.Core;
 using Xunit;
 
@@ -54,7 +55,8 @@ public class AgentTests
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            Agent agent = new();
+            Mock<ILogger> loggerMock = new();
+            Agent agent = new(loggerMock.Object);
 
             // Act & Assert.
             if (message.Type == nameof(InputReceivedMessage))
@@ -76,7 +78,8 @@ public class AgentTests
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            Agent agent = new();
+            Mock<ILogger> loggerMock = new();
+            Agent agent = new(loggerMock.Object);
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>());
 
             // Act & Assert.
@@ -105,7 +108,8 @@ public class AgentTests
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            Agent agent = new();
+            Mock<ILogger> loggerMock = new();
+            Agent agent = new(loggerMock.Object);
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<CommandReceivedMessage>());
 
             // Act & Assert.
@@ -134,7 +138,8 @@ public class AgentTests
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            Agent agent = new();
+            Mock<ILogger> loggerMock = new();
+            Agent agent = new(loggerMock.Object);
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<PromptReceivedMessage>());
 
             // Act & Assert.
@@ -163,7 +168,8 @@ public class AgentTests
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            Agent agent = new();
+            Mock<ILogger> loggerMock = new();
+            Agent agent = new(loggerMock.Object);
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<PromptReceivedMessage>(), _fixture.Create<ExtensionCallMessage>());
 
             // Act & Assert.
@@ -186,7 +192,8 @@ public class AgentTests
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            Agent agent = new();
+            Mock<ILogger> loggerMock = new();
+            Agent agent = new(loggerMock.Object);
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<PromptReceivedMessage>(), _fixture.Create<OperationFailedMessage>());
 
             // Act & Assert.
@@ -215,7 +222,8 @@ public class AgentTests
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            Agent agent = new();
+            Mock<ILogger> loggerMock = new();
+            Agent agent = new(loggerMock.Object);
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<CommandReceivedMessage>(), _fixture.Create<OperationSucceededMessage>());
 
             // Act & Assert.
@@ -244,7 +252,8 @@ public class AgentTests
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
-            Agent agent = new();
+            Mock<ILogger> loggerMock = new();
+            Agent agent = new(loggerMock.Object);
             ArrangeState(agent, _fixture.Create<InputReceivedMessage>(), _fixture.Create<CommandReceivedMessage>(), _fixture.Create<OperationSucceededMessage>(), _fixture.Create<CriticalFailureMessage>());
 
             // Act.
