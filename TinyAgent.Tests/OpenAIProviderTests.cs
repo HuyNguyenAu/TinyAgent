@@ -90,7 +90,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutput()
+    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutputMessage()
     {
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Stop);
         List<IMessage> messages = await CollectProviderMessagesAsync(updates);
@@ -108,7 +108,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_LengthLimitReached()
+    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_LengthLimitReachedMessage()
     {
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Length);
 
@@ -127,24 +127,24 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_ExtensionCallMessage()
+    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_ToolCallReceivedMessage()
     {
         List<StreamingChatCompletionUpdate> updates = CreateStreamingChatToolCallUpdates(ChatFinishReason.ToolCalls);
         List<IMessage> messages = await CollectProviderMessagesAsync(updates);
 
         Assert.Equal(updates.SelectMany(item => item.ToolCallUpdates.Select(update => update.Index)).Distinct().Count(), messages.Count);
 
-        ExtensionCallMessage firstExtensionCallMessage = Assert.IsType<ExtensionCallMessage>(messages[0]);
-        Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionName}{updates[1].ToolCallUpdates[0].FunctionName}", firstExtensionCallMessage.ToolName);
-        Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[0].FunctionArgumentsUpdate}", firstExtensionCallMessage.Arguments);
+        ToolCallReceivedMessage firstToolCallReceivedMessage = Assert.IsType<ToolCallReceivedMessage>(messages[0]);
+        Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionName}{updates[1].ToolCallUpdates[0].FunctionName}", firstToolCallReceivedMessage.ToolName);
+        Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[0].FunctionArgumentsUpdate}", firstToolCallReceivedMessage.Arguments);
 
-        ExtensionCallMessage secondExtensionCallMessage = Assert.IsType<ExtensionCallMessage>(messages[1]);
-        Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionName}{updates[1].ToolCallUpdates[1].FunctionName}", secondExtensionCallMessage.ToolName);
-        Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[1].FunctionArgumentsUpdate}", secondExtensionCallMessage.Arguments);
+        ToolCallReceivedMessage secondToolCallReceivedMessage = Assert.IsType<ToolCallReceivedMessage>(messages[1]);
+        Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionName}{updates[1].ToolCallUpdates[1].FunctionName}", secondToolCallReceivedMessage.ToolName);
+        Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[1].FunctionArgumentsUpdate}", secondToolCallReceivedMessage.Arguments);
     }
 
     [Fact]
-    public async Task OpenAIProvider_StreamPromptAsync_EmptyContentUpdate_Should_Yield_FinalOutput()
+    public async Task OpenAIProvider_StreamPromptAsync_EmptyContentUpdate_Should_Yield_FinalOutputMessage()
     {
         List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
 

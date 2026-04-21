@@ -53,7 +53,7 @@ internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
                 {
                     (StringBuilder name, StringBuilder args) = toolCalls[index];
 
-                    yield return new ExtensionCallMessage(name.ToString(), args.ToString());
+                    yield return new ToolCallReceivedMessage(name.ToString(), args.ToString());
                 }
             }
             else if (update.FinishReason == ChatFinishReason.Length)

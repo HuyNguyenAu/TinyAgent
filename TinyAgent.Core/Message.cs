@@ -28,3 +28,4 @@ public record CriticalFailureMessage(string Reason, Exception Exception) : Messa
 public record TextChunkReceivedMessage(string Content) : Message;
 public record LengthLimitReachedMessage(string Content) : Message;
 public record FinalOutputMessageReceived(string Content) : Message;
+public record ToolCallReceivedMessage(string ToolName, string Arguments) : Message;
