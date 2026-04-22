@@ -5,7 +5,7 @@ namespace TinyAgent.Core;
 
 #region Exceptions
 
-public sealed class UnhandledStreamMessageException(string type, string[] expectedTypes)
+public sealed class UnhandledStreamMessageException(string type, IReadOnlyList<string> expectedTypes)
     : Exception($"Expected stream message of type {string.Join(" or ", expectedTypes)} but received {type}.");
 
 #endregion

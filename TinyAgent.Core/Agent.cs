@@ -20,7 +20,7 @@ public enum State
 
 #region Exceptions
 
-public sealed class TransitionException(State currentState, string type, string[] expectedTypes)
+public sealed class TransitionException(State currentState, string type, IReadOnlyList<string> expectedTypes)
     : Exception($"Failed to transition from state {currentState} with message {type}. Expected: {string.Join(", ", expectedTypes)}");
 
 public sealed class TriggerException(State currentState, IMessage message, Exception? inner = null)
