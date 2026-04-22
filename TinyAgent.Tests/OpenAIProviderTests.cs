@@ -82,11 +82,11 @@ public class OpenAIProviderTests
         return mockClient;
     }
 
-    private async Task<List<IMessage>> CollectProviderMessagesAsync(List<StreamingChatCompletionUpdate> updates)
+    private async Task<List<IMessage>> CollectProviderMessagesAsync(List<StreamingChatCompletionUpdate> updates, IReadOnlyList<HistoryEntry> history)
     {
         OpenAIProvider provider = new(CreateChatClientMock(updates).Object);
 
-        return await provider.StreamPromptAsync(_fixture.Create<string>(), CancellationToken.None).ToListAsync();
+        return await provider.StreamPromptAsync(_fixture.Create<string>(), history, CancellationToken.None).ToListAsync();
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public class OpenAIProviderTests
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Stop);
         
         // Act.
-        List<IMessage> messages = await CollectProviderMessagesAsync(updates);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates, []);
 
         // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
@@ -118,7 +118,7 @@ public class OpenAIProviderTests
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Length);
 
         // Act.
-        List<IMessage> messages = await CollectProviderMessagesAsync(updates);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates, []);
 
         // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
@@ -134,13 +134,45 @@ public class OpenAIProviderTests
     }
 
     [Fact]
+    public async Task StreamPromptAsync_Should_Send_History_As_ChatMessages()
+    {
+        // Arrange.
+        List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
+        List<ChatMessage>? capturedMessages = null;
+
+        Mock<ChatClient> mockClient = new();
+        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
+                  .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
+                  .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
+
+        OpenAIProvider provider = new(mockClient.Object);
+        IReadOnlyList<HistoryEntry> history = [
+            new HistoryEntry(HistoryEntryRole.User, "hello"),
+            new HistoryEntry(HistoryEntryRole.Assistant, "hi there")
+        ];
+
+        // Act.
+        await provider.StreamPromptAsync("what's next?", history, CancellationToken.None).ToListAsync();
+
+        // Assert.
+        Assert.NotNull(capturedMessages);
+        Assert.Equal(3, capturedMessages!.Count);
+        Assert.IsType<UserChatMessage>(capturedMessages[0]);
+        Assert.IsType<AssistantChatMessage>(capturedMessages[1]);
+        Assert.IsType<UserChatMessage>(capturedMessages[2]);
+        Assert.Equal("hello", ((UserChatMessage)capturedMessages[0]).Content[0].Text);
+        Assert.Equal("hi there", ((AssistantChatMessage)capturedMessages[1]).Content[0].Text);
+        Assert.Equal("what's next?", ((UserChatMessage)capturedMessages[2]).Content[0].Text);
+    }
+
+    [Fact]
     public async Task StreamPromptAsync_Should_Yield_ToolCallReceivedMessage()
     {
         // Arrange.
         List<StreamingChatCompletionUpdate> updates = CreateStreamingChatToolCallUpdates(ChatFinishReason.ToolCalls);
         
         // Act.
-        List<IMessage> messages = await CollectProviderMessagesAsync(updates);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates, []);
 
         // Assert.
         Assert.Equal(updates.SelectMany(item => item.ToolCallUpdates.Select(update => update.Index)).Distinct().Count(), messages.Count);
@@ -161,7 +193,7 @@ public class OpenAIProviderTests
         List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
 
         // Act.
-        List<IMessage> messages = await CollectProviderMessagesAsync(updates);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates, []);
 
         // Assert.
         Assert.Equal(updates.Count, messages.Count);

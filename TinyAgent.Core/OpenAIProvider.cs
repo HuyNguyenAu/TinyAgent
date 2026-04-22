@@ -16,15 +16,20 @@ public sealed record ToolCallReceivedMessage(string ToolName, string Arguments):
 
 public interface IOpenAIProvider
 {
-    IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, IReadOnlyList<HistoryEntry> history, CancellationToken cancellationToken);
 }
 
 internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
 {
-    public async IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<IMessage> StreamPromptAsync(
+        string prompt,
+        IReadOnlyList<HistoryEntry> history,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        IReadOnlyList<ChatMessage> chatMessages = BuildChatMessages(history, prompt);
+
         AsyncCollectionResult<StreamingChatCompletionUpdate> updates =
-            client.CompleteChatStreamingAsync([new UserChatMessage(prompt)], cancellationToken: cancellationToken);
+            client.CompleteChatStreamingAsync(chatMessages, cancellationToken: cancellationToken);
 
         Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls = [];
 
@@ -74,5 +79,39 @@ internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
                 yield return new FinalOutputMessageReceived(finalContentPart);
             }
         }
+    }
+
+    private static IReadOnlyList<ChatMessage> BuildChatMessages(IReadOnlyList<HistoryEntry> history, string prompt)
+    {
+        List<ChatMessage> messages = [];
+
+        foreach (HistoryEntry entry in history)
+        {
+            ChatMessage? message = entry.Role switch
+            {
+                HistoryEntryRole.System => new SystemChatMessage(entry.Content),
+                HistoryEntryRole.Developer => new SystemChatMessage(entry.Content),
+                HistoryEntryRole.User => new UserChatMessage(entry.Content),
+                HistoryEntryRole.Assistant => new AssistantChatMessage(entry.Content),
+                HistoryEntryRole.ToolCall when entry.ToolName is not null => new ToolChatMessage(entry.ToolName, entry.ToolArguments ?? entry.Content),
+                HistoryEntryRole.ToolResult => new AssistantChatMessage(entry.Content),
+                HistoryEntryRole.ToolError => new AssistantChatMessage(entry.Content),
+                _ => null
+            };
+
+            if (message is not null)
+            {
+                messages.Add(message);
+            }
+        }
+
+        bool hasPromptInHistory = messages.LastOrDefault() is UserChatMessage lastUserMessage && lastUserMessage.Content[0].Text == prompt;
+
+        if (!string.IsNullOrWhiteSpace(prompt) && !hasPromptInHistory)
+        {
+            messages.Add(new UserChatMessage(prompt));
+        }
+
+        return messages;
     }
 }

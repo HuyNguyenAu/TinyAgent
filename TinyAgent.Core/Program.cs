@@ -29,9 +29,11 @@ class Program
 
         MessagePublisher messagePublisher = new();
         messagePublisher.Subscribe(new ConsoleMessageSubscriber());
-        messagePublisher.Subscribe(new HistorySubscriber());
 
-        Handler handler = new(inputProvider, openAIProvider, messagePublisher, handlerLogger);
+        HistorySubscriber historySubscriber = new();
+        messagePublisher.Subscribe(historySubscriber);
+
+        Handler handler = new(inputProvider, openAIProvider, messagePublisher, historySubscriber, handlerLogger);
         Agent agent = new(agentLogger);
         AgentOrchestrator orchestrator = new(agent, handler, orchestratorLogger);
 
