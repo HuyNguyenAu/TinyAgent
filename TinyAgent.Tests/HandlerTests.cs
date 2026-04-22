@@ -10,6 +10,8 @@ public class HandlerTests
 {
     private readonly Fixture _fixture = new();
 
+    #region Idle State
+
     [Fact]
     public async Task Handler_HandleAsync_IdleState_Should_Return_InputReceivedMessage()
     {
@@ -38,6 +40,10 @@ public class HandlerTests
         openAIProviderMock.VerifyNoOtherCalls();
         messagePublisherMock.VerifyNoOtherCalls();
     }
+
+    #endregion
+
+    #region ParseInput State
 
     [Fact]
     public async Task Handler_HandleAsync_ParseInputState_IsCommand_Should_Return_CommandMessage()
@@ -128,6 +134,10 @@ public class HandlerTests
         openAIProviderMock.VerifyNoOtherCalls();
         messagePublisherMock.VerifyNoOtherCalls();
     }
+
+    #endregion
+
+    #region Generate State
 
     [Fact]
     public async Task Handler_HandleAsync_GenerateState_TextChunkReceivedMessage_Should_Return_Messages()
@@ -270,55 +280,5 @@ public class HandlerTests
         messagePublisherMock.VerifyNoOtherCalls();
     }
 
-    //    [Fact]
-    //    public async Task Handler_HandleAsync_CleanUp_Should_Return_ResetRequestedMessage()
-    //    {
-    //        // Arrange.
-    //        Mock<IOpenAIProvider> openAIProviderMock = new();
-    //        Mock<IInputProvider> inputProviderMock = new();
-    //        Mock<ILogger> loggerMock = new();
-
-    //        OperationSucceededMessage operationSucceededMessage = new();
-    //        CancellationTokenSource cancellationTokenSource = new();
-    //        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, loggerMock.Object);
-
-    //        // Act.
-    //        IMessage[] messages = await handler.HandleAsync(State.CleanUp, operationSucceededMessage, cancellationTokenSource.Token).ToArrayAsync();
-
-    //        // Assert.
-    //        Assert.Single(messages);
-    //        Assert.IsType<ResetRequestedMessage>(messages[0]);
-    //    }
-
-    //    [Fact]
-    //    public async Task Handler_HandleAsync_CleanUp_NotOperationSucceededMessage_Should_Throw_ArgumentException()
-    //    {
-    //        // Arrange.
-    //        Mock<IOpenAIProvider> openAIProviderMock = new();
-    //        Mock<IInputProvider> inputProviderMock = new();
-    //        Mock<ILogger> loggerMock = new();
-
-    //        EmptyMessage emptyMessage = new();
-    //        CancellationTokenSource cancellationTokenSource = new();
-    //        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, loggerMock.Object);
-
-    //        // Act & Assert.
-    //        await Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(State.CleanUp, emptyMessage, cancellationTokenSource.Token).ToArrayAsync());
-    //    }
-
-    //    [Fact]
-    //    public async Task Handler_HandleAsync_CleanUp_NotAbortRequestedMessage_Should_Throw_ArgumentException()
-    //    {
-    //        // Arrange.
-    //        Mock<IOpenAIProvider> openAIProviderMock = new();
-    //        Mock<IInputProvider> inputProviderMock = new();
-    //        Mock<ILogger> loggerMock = new();
-
-    //        EmptyMessage emptyMessage = new();
-    //        CancellationTokenSource cancellationTokenSource = new();
-    //        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, loggerMock.Object);
-
-    //        // Act & Assert.
-    //        await Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(State.CleanUp, emptyMessage, cancellationTokenSource.Token).ToArrayAsync());
-    //    }
+    #endregion
 }
