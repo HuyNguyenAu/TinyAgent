@@ -57,25 +57,27 @@ public class HistorySubscriberTests
     }
 
     [Fact]
-    public void OnEvent_ToolCallAndToolResult_AddsToolRequestAndToolResultEntries()
+    public void OnEvent_ToolCallAndToolResultAndToolError_AddsToolRequestAndToolResultAndToolErrorEntries()
     {
          // Arrange.
         string toolName = _fixture.Create<string>();
         string toolArguments = _fixture.Create<string>();
         string toolResult = _fixture.Create<string>();
+        string toolError = _fixture.Create<string>();
 
         HistorySubscriber subscriber = new();
         
         // Act.
         subscriber.OnEvent(new ToolCallReceivedMessage(toolName, toolArguments));
         subscriber.OnEvent(new ToolResultMessage(toolResult));
+        subscriber.OnEvent(new ToolErrorMessage(toolError));
 
         // Assert.
-        Assert.Equal(2, subscriber.History.Count);
+        Assert.Equal(3, subscriber.History.Count);
 
         HistoryEntry requestEntry = subscriber.History[0];
 
-        Assert.Equal(HistoryEntryRole.ToolRequest, requestEntry.Role);
+        Assert.Equal(HistoryEntryRole.ToolCall, requestEntry.Role);
         Assert.Equal(toolArguments, requestEntry.Content);
         Assert.Equal(toolName, requestEntry.ToolName);
         Assert.Equal(toolArguments, requestEntry.ToolArguments);
@@ -86,6 +88,10 @@ public class HistorySubscriberTests
         Assert.Equal(toolResult, resultEntry.Content);
         Assert.Null(resultEntry.ToolName);
         Assert.Null(resultEntry.ToolArguments);
+
+        HistoryEntry errorEntry = subscriber.History[2];
+        Assert.Equal(HistoryEntryRole.ToolError, errorEntry.Role);
+        Assert.Equal(toolError, errorEntry.Content);
     }
 
     [Fact]

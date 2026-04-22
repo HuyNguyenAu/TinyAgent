@@ -70,10 +70,13 @@ internal sealed class ConsoleMessageSubscriber : IMessageSubscriber
 
 public enum HistoryEntryRole
 {
-    User,
+    System,
     Assistant,
-    ToolRequest,
-    ToolResult
+    User,
+    Developer,
+    ToolCall,
+    ToolResult,
+    ToolError
 }
 
 public sealed record HistoryEntry(
@@ -127,7 +130,7 @@ public sealed class HistorySubscriber : IMessageSubscriber
                 case ToolCallReceivedMessage toolCallReceivedMessage:
                     CommitAssistantBufferIfNeeded();
                     _entries.Add(new HistoryEntry(
-                        HistoryEntryRole.ToolRequest,
+                        HistoryEntryRole.ToolCall,
                         toolCallReceivedMessage.Arguments,
                         toolCallReceivedMessage.ToolName,
                         toolCallReceivedMessage.Arguments
@@ -141,7 +144,7 @@ public sealed class HistorySubscriber : IMessageSubscriber
                     break;
                 case ToolErrorMessage toolErrorMessage:
                     _entries.Add(new HistoryEntry(
-                        HistoryEntryRole.ToolResult,
+                        HistoryEntryRole.ToolError,
                         toolErrorMessage.Reason
                     ));
                     break;
