@@ -1,5 +1,9 @@
 ﻿namespace TinyAgent.Core;
 
+using System;
+
+#region Types
+
 public enum State
 {
     Idle,
@@ -8,181 +12,136 @@ public enum State
     Generate,
     InvokeExtension,
     HandleError,
-    CleanUp,
-    Panic
+    Panic,
+    Terminated
 }
 
+#endregion
+
+#region Exceptions
+
 public sealed class TransitionException(State currentState, string type, string[] expectedTypes)
-    : Exception($"Failed to transition from state {currentState} with message {type}. Expected message {string.Join(" or ", expectedTypes)}");
+    : Exception($"Failed to transition from state {currentState} with message {type}. Expected: {string.Join(", ", expectedTypes)}");
+
 public sealed class TriggerException(State currentState, IMessage message, Exception? inner = null)
     : Exception($"Failed to process message {message.GetType().Name} in state {currentState}", inner);
 
-public sealed record InputReceivedMessage(string Content) : Message;
-public sealed record CommandReceivedMessage(string Command, string[] Args) : Message;
-public sealed record PromptReceivedMessage(string Content) : Message;
-public sealed record ExtensionCallMessage(string ToolName, string Arguments) : Message;
-public sealed record ExtensionResultMessage(string Content) : Message;
-public sealed record OperationSucceededMessage() : Message;
-public sealed record OperationFailedMessage(string Reason, Exception? Exception = null) : Message;
-public sealed record RetryRequestedMessage() : Message;
-public sealed record AbortRequestedMessage() : Message;
-public sealed record ResetRequestedMessage() : Message;
-public sealed record CriticalFailureMessage(string Reason, Exception Exception) : Message;
+#endregion
+
+#region Messages
+
+public sealed record InputMessage(string Content) : Message;
+public sealed record PromptMessage(string Content) : Message;
+public sealed record CommandMessage(string Name, string[] Args) : Message;
+public sealed record CommandCompletedMessage() : Message;
+public sealed record ToolCallMessage(string ToolName, string Args) : Message;
+public sealed record ToolResultMessage(string Content) : Message;
+public sealed record ToolErrorMessage(string Reason) : Message;
+public sealed record RetryMessage() : Message;
+public sealed record AbortMessage() : Message;
+public sealed record GenerationCompletedMessage() : Message;
+public sealed record ResetMessage() : Message;
+public sealed record SystemExceptionMessage(Exception Exception) : Message;
+public sealed record RebootMessage() : Message;
+public sealed record ShutdownMessage() : Message;
+
+#endregion
+
+#region States
 
 public interface IState
 {
     public State Identity { get; }
-
     IState Transition(IMessage message);
 }
 
 internal sealed class IdleState : IState
 {
     public State Identity => State.Idle;
-
-    public IState Transition(IMessage message)
+    public IState Transition(IMessage message) => message switch
     {
-        if (message is InputReceivedMessage)
-        {
-            return new ParseInputState();
-        }
-
-        throw new TransitionException(Identity, message.Type, [nameof(CommandReceivedMessage)]);
-    }
+        InputMessage => new ParseInputState(),
+        _ => throw new TransitionException(Identity, message.Type, [nameof(InputMessage)])
+    };
 }
 
-internal sealed class ParseInputState() : IState
+internal sealed class ParseInputState : IState
 {
     public State Identity => State.ParseInput;
-
-    public IState Transition(IMessage message)
+    public IState Transition(IMessage message) => message switch
     {
-        if (message is CommandReceivedMessage)
-        {
-            return new ExecuteCommandState();
-        }
-        else if (message is PromptReceivedMessage)
-        {
-            return new GenerateState();
-        }
-
-        throw new TransitionException(Identity, message.Type, [nameof(CommandReceivedMessage), nameof(PromptReceivedMessage)]);
-    }
+        PromptMessage => new GenerateState(),
+        CommandMessage => new ExecuteCommandState(),
+        _ => throw new TransitionException(Identity, message.Type, [nameof(PromptMessage), nameof(CommandMessage)])
+    };
 }
 
 internal sealed class ExecuteCommandState : IState
 {
     public State Identity => State.ExecuteCommand;
-
-    public IState Transition(IMessage message)
+    public IState Transition(IMessage message) => message switch
     {
-        if (message is OperationSucceededMessage)
-        {
-            return new CleanUpState();
-        }
-        else if (message is OperationFailedMessage)
-        {
-            return new HandleErrorState();
-        }
-
-        throw new TransitionException(Identity, message.Type, [nameof(OperationSucceededMessage), nameof(OperationFailedMessage)]);
-    }
+        CommandCompletedMessage => new IdleState(),
+        SystemExceptionMessage => new PanicState(),
+        _ => throw new TransitionException(Identity, message.Type, [nameof(CommandCompletedMessage), nameof(SystemExceptionMessage)])
+    };
 }
 
 internal sealed class GenerateState : IState
 {
     public State Identity => State.Generate;
-
-    public IState Transition(IMessage message)
+    public IState Transition(IMessage message) => message switch
     {
-        if (message is ExtensionCallMessage)
-        {
-            return new InvokeExtensionState();
-        }
-        else if (message is OperationSucceededMessage)
-        {
-            return new CleanUpState();
-        }
-        else if (message is OperationFailedMessage)
-        {
-            return new HandleErrorState();
-        }
-
-        throw new TransitionException(Identity, message.Type, [nameof(ExtensionCallMessage), nameof(FinalOutputMessageReceived), nameof(OperationFailedMessage)]);
-    }
+        ToolCallMessage => new InvokeExtensionState(),
+        GenerationCompletedMessage => new IdleState(),
+        _ => throw new TransitionException(Identity, message.Type, [nameof(ToolCallMessage), nameof(GenerationCompletedMessage)])
+    };
 }
 
 internal sealed class InvokeExtensionState : IState
 {
     public State Identity => State.InvokeExtension;
-
-    public IState Transition(IMessage message)
+    public IState Transition(IMessage message) => message switch
     {
-        if (message is ExtensionResultMessage)
-        {
-            return new GenerateState();
-        }
-        else if (message is OperationFailedMessage)
-        {
-            return new HandleErrorState();
-        }
-
-        throw new TransitionException(Identity, message.Type, [nameof(ExtensionResultMessage), nameof(OperationFailedMessage)]);
-    }
+        ToolResultMessage => new GenerateState(),
+        ToolErrorMessage => new HandleErrorState(),
+        _ => throw new TransitionException(Identity, message.Type, [nameof(ToolResultMessage), nameof(ToolErrorMessage)])
+    };
 }
 
 internal sealed class HandleErrorState : IState
 {
     public State Identity => State.HandleError;
-
-    public IState Transition(IMessage message)
+    public IState Transition(IMessage message) => message switch
     {
-        if (message is RetryRequestedMessage)
-        {
-            return new GenerateState();
-        }
-        else if (message is AbortRequestedMessage)
-        {
-            return new CleanUpState();
-        }
-
-        throw new TransitionException(Identity, message.Type, [nameof(RetryRequestedMessage), nameof(AbortRequestedMessage)]);
-    }
+        RetryMessage => new GenerateState(),
+        AbortMessage => new IdleState(),
+        _ => throw new TransitionException(Identity, message.Type, [nameof(RetryMessage), nameof(AbortMessage)])
+    };
 }
 
-internal sealed class CleanUpState : IState
-{
-    public State Identity => State.CleanUp;
-
-    public IState Transition(IMessage message)
-    {
-        if (message is ResetRequestedMessage)
-        {
-            return new IdleState();
-        }
-        else if (message is CriticalFailureMessage)
-        {
-            return new PanicState();
-        }
-
-        throw new TransitionException(Identity, message.Type, [nameof(ResetRequestedMessage), nameof(CriticalFailureMessage)]);
-    }
-}
-
-internal sealed class PanicState : IState
+public sealed class PanicState : IState
 {
     public State Identity => State.Panic;
-
-    public IState Transition(IMessage message)
+    public IState Transition(IMessage message) => message switch
     {
-        return this; // Terminal state, no transitions allowed.
-    }
+        RebootMessage => new IdleState(),
+        ShutdownMessage => new TerminatedState(),
+        _ => throw new TransitionException(Identity, message.Type, [nameof(RebootMessage), nameof(ShutdownMessage)])
+    };
 }
+
+internal sealed class TerminatedState : IState
+{
+    public State Identity => State.Terminated;
+    public IState Transition(IMessage message) => this;
+}
+
+#endregion
 
 public interface IAgent
 {
     public IState CurrentState { get; }
-
     public void Trigger(IMessage message);
 }
 
@@ -195,11 +154,6 @@ internal sealed class Agent(ILogger logger) : IAgent
         try
         {
             IState nextState = CurrentState.Transition(message);
-
-            if (nextState == CurrentState && CurrentState.Identity != State.Panic)
-            {
-                throw new TriggerException(CurrentState.Identity, message);
-            }
 
             CurrentState = nextState;
 
