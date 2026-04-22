@@ -3,7 +3,7 @@
 public interface IInputProvider
 {
     Task<string> GetUserInputAsync(CancellationToken cancellationToken);
-    bool TryParseCommand(string value, out Command? command);
+    bool TryParseCommand(string value, out Command command);
 }
 
 internal sealed class InputProvider : IInputProvider
@@ -13,7 +13,7 @@ internal sealed class InputProvider : IInputProvider
         return Task.Run(() => Console.ReadLine() ?? string.Empty, cancellationToken);
     }
 
-    public bool TryParseCommand(string value, out Command? command)
+    public bool TryParseCommand(string value, out Command command)
     {
         if (value.StartsWith('/') && value[1..] is string commandValue && Enum.TryParse(commandValue, true, out Command parsedCommand))
         {
@@ -22,7 +22,7 @@ internal sealed class InputProvider : IInputProvider
             return true;
         }
 
-        command = null;
+        command = Command.Unknown;
 
         return false;
     }

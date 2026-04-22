@@ -32,9 +32,9 @@ public sealed class TriggerException(State currentState, IMessage message, Excep
 
 public sealed record InputMessage(string Content) : Message;
 public sealed record PromptMessage(string Content) : Message;
-public sealed record CommandMessage(string Name, string[] Args) : Message;
+public sealed record CommandMessage(string Name, string Arguments) : Message;
 public sealed record CommandCompletedMessage() : Message;
-public sealed record ToolCallMessage(string ToolName, string Args) : Message;
+public sealed record ToolCallMessage(string ToolName, string Arguments) : Message;
 public sealed record ToolResultMessage(string Content) : Message;
 public sealed record ToolErrorMessage(string Reason) : Message;
 public sealed record RetryMessage() : Message;

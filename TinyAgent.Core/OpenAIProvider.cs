@@ -5,10 +5,14 @@ using System.Text;
 
 namespace TinyAgent.Core;
 
+#region Messages
+
 public sealed record TextChunkReceivedMessage(string Content) : Message;
 public sealed record LengthLimitReachedMessage(string Content) : Message;
 public sealed record FinalOutputMessageReceived(string Content) : Message;
 public sealed record ToolCallReceivedMessage(string ToolName, string Arguments) : Message;
+
+#endregion
 
 public interface IOpenAIProvider
 {
