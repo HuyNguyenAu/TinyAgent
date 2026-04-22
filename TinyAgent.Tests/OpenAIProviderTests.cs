@@ -78,23 +78,27 @@ public class OpenAIProviderTests
         Mock<ChatClient> mockClient = new();
         mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
                   .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
-        
+
         return mockClient;
     }
 
     private async Task<List<IMessage>> CollectProviderMessagesAsync(List<StreamingChatCompletionUpdate> updates)
     {
         OpenAIProvider provider = new(CreateChatClientMock(updates).Object);
-        
+
         return await provider.StreamPromptAsync(_fixture.Create<string>(), CancellationToken.None).ToListAsync();
     }
 
     [Fact]
     public async Task StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutputMessage()
     {
+        // Arrange.
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Stop);
+        
+        // Act.
         List<IMessage> messages = await CollectProviderMessagesAsync(updates);
 
+        // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
 
         Assert.IsType<TextChunkReceivedMessage>(messages[0]);
@@ -110,10 +114,13 @@ public class OpenAIProviderTests
     [Fact]
     public async Task StreamPromptAsync_Should_Yield_TextChunks_And_LengthLimitReachedMessage()
     {
+        // Arrange.
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Length);
 
+        // Act.
         List<IMessage> messages = await CollectProviderMessagesAsync(updates);
 
+        // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
 
         Assert.IsType<TextChunkReceivedMessage>(messages[0]);
@@ -129,9 +136,13 @@ public class OpenAIProviderTests
     [Fact]
     public async Task StreamPromptAsync_Should_Yield_ToolCallReceivedMessage()
     {
+        // Arrange.
         List<StreamingChatCompletionUpdate> updates = CreateStreamingChatToolCallUpdates(ChatFinishReason.ToolCalls);
+        
+        // Act.
         List<IMessage> messages = await CollectProviderMessagesAsync(updates);
 
+        // Assert.
         Assert.Equal(updates.SelectMany(item => item.ToolCallUpdates.Select(update => update.Index)).Distinct().Count(), messages.Count);
 
         ToolCallReceivedMessage firstToolCallReceivedMessage = Assert.IsType<ToolCallReceivedMessage>(messages[0]);
@@ -146,10 +157,13 @@ public class OpenAIProviderTests
     [Fact]
     public async Task StreamPromptAsync_EmptyContentUpdate_Should_Yield_FinalOutputMessage()
     {
+        // Arrange.
         List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
 
+        // Act.
         List<IMessage> messages = await CollectProviderMessagesAsync(updates);
 
+        // Assert.
         Assert.Equal(updates.Count, messages.Count);
 
         Assert.IsType<FinalOutputMessageReceived>(messages[0]);
