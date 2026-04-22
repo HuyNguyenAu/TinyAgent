@@ -68,7 +68,7 @@ internal sealed class ConsoleMessageSubscriber : IMessageSubscriber
     }
 }
 
-public enum ConversationRole
+public enum HistoryEntryRole
 {
     User,
     Assistant,
@@ -76,20 +76,20 @@ public enum ConversationRole
     ToolResult
 }
 
-public sealed record ConversationHistoryEntry(
-    ConversationRole Role,
+public sealed record HistoryEntry(
+    HistoryEntryRole Role,
     string Content,
     string? ToolName = null,
     string? ToolArguments = null
 );
 
-public sealed class ConversationHistorySubscriber : IMessageSubscriber
+public sealed class HistorySubscriber : IMessageSubscriber
 {
-    private readonly List<ConversationHistoryEntry> _entries = [];
+    private readonly List<HistoryEntry> _entries = [];
     private readonly StringBuilder _assistantBuffer = new();
     private readonly Lock _sync = new();
 
-    public IReadOnlyList<ConversationHistoryEntry> History
+    public IReadOnlyList<HistoryEntry> History
     {
         get
         {
@@ -108,8 +108,8 @@ public sealed class ConversationHistorySubscriber : IMessageSubscriber
             {
                 case PromptMessage promptMessage:
                     CommitAssistantBufferIfNeeded();
-                    _entries.Add(new ConversationHistoryEntry(
-                        ConversationRole.User,
+                    _entries.Add(new HistoryEntry(
+                        HistoryEntryRole.User,
                         promptMessage.Content
                     ));
                     break;
@@ -126,22 +126,22 @@ public sealed class ConversationHistorySubscriber : IMessageSubscriber
                     break;
                 case ToolCallReceivedMessage toolCallReceivedMessage:
                     CommitAssistantBufferIfNeeded();
-                    _entries.Add(new ConversationHistoryEntry(
-                        ConversationRole.ToolRequest,
+                    _entries.Add(new HistoryEntry(
+                        HistoryEntryRole.ToolRequest,
                         toolCallReceivedMessage.Arguments,
                         toolCallReceivedMessage.ToolName,
                         toolCallReceivedMessage.Arguments
                     ));
                     break;
                 case ToolResultMessage toolResultMessage:
-                    _entries.Add(new ConversationHistoryEntry(
-                        ConversationRole.ToolResult,
+                    _entries.Add(new HistoryEntry(
+                        HistoryEntryRole.ToolResult,
                         toolResultMessage.Content
                     ));
                     break;
                 case ToolErrorMessage toolErrorMessage:
-                    _entries.Add(new ConversationHistoryEntry(
-                        ConversationRole.ToolResult,
+                    _entries.Add(new HistoryEntry(
+                        HistoryEntryRole.ToolResult,
                         toolErrorMessage.Reason
                     ));
                     break;
@@ -156,8 +156,8 @@ public sealed class ConversationHistorySubscriber : IMessageSubscriber
             return;
         }
 
-        _entries.Add(new ConversationHistoryEntry(
-            ConversationRole.Assistant,
+        _entries.Add(new HistoryEntry(
+            HistoryEntryRole.Assistant,
             _assistantBuffer.ToString()
         ));
 

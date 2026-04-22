@@ -4,17 +4,17 @@ using Xunit;
 
 namespace TinyAgent.Tests;
 
-public class ConversationHistorySubscriberTests
+public class HistorySubscriberTests
 {
     private readonly Fixture _fixture = new();
     
     [Fact]
     public void OnEvent_PromptMessage_AddsUserHistoryEntry()
     {
-        // Arrange,
+        // Arrange.
         string promptContent = _fixture.Create<string>();
 
-        ConversationHistorySubscriber subscriber = new();
+        HistorySubscriber subscriber = new();
         
         // Act.
         subscriber.OnEvent(new PromptMessage(promptContent));
@@ -22,9 +22,9 @@ public class ConversationHistorySubscriberTests
         // Assert.
         Assert.Single(subscriber.History);
         
-        ConversationHistoryEntry entry = Assert.Single(subscriber.History);
+        HistoryEntry entry = Assert.Single(subscriber.History);
 
-        Assert.Equal(ConversationRole.User, entry.Role);
+        Assert.Equal(HistoryEntryRole.User, entry.Role);
         Assert.Equal(promptContent, entry.Content);
         Assert.Null(entry.ToolName);
         Assert.Null(entry.ToolArguments);
@@ -38,7 +38,7 @@ public class ConversationHistorySubscriberTests
         string second = _fixture.Create<string>();
         string final = _fixture.Create<string>();
 
-        ConversationHistorySubscriber subscriber = new();
+        HistorySubscriber subscriber = new();
 
         // Act.
         subscriber.OnEvent(new TextChunkReceivedMessage(first));
@@ -48,9 +48,9 @@ public class ConversationHistorySubscriberTests
         // Assert.
         Assert.Single(subscriber.History);
         
-        ConversationHistoryEntry entry = Assert.Single(subscriber.History);
+        HistoryEntry entry = Assert.Single(subscriber.History);
 
-        Assert.Equal(ConversationRole.Assistant, entry.Role);
+        Assert.Equal(HistoryEntryRole.Assistant, entry.Role);
         Assert.Equal($"{first}{second}{final}", entry.Content);
         Assert.Null(entry.ToolName);
         Assert.Null(entry.ToolArguments);
@@ -64,7 +64,7 @@ public class ConversationHistorySubscriberTests
         string toolArguments = _fixture.Create<string>();
         string toolResult = _fixture.Create<string>();
 
-        ConversationHistorySubscriber subscriber = new();
+        HistorySubscriber subscriber = new();
         
         // Act.
         subscriber.OnEvent(new ToolCallReceivedMessage(toolName, toolArguments));
@@ -73,16 +73,16 @@ public class ConversationHistorySubscriberTests
         // Assert.
         Assert.Equal(2, subscriber.History.Count);
 
-        ConversationHistoryEntry requestEntry = subscriber.History[0];
+        HistoryEntry requestEntry = subscriber.History[0];
 
-        Assert.Equal(ConversationRole.ToolRequest, requestEntry.Role);
+        Assert.Equal(HistoryEntryRole.ToolRequest, requestEntry.Role);
         Assert.Equal(toolArguments, requestEntry.Content);
         Assert.Equal(toolName, requestEntry.ToolName);
         Assert.Equal(toolArguments, requestEntry.ToolArguments);
         
-        ConversationHistoryEntry resultEntry = subscriber.History[1];
+        HistoryEntry resultEntry = subscriber.History[1];
 
-        Assert.Equal(ConversationRole.ToolResult, resultEntry.Role);
+        Assert.Equal(HistoryEntryRole.ToolResult, resultEntry.Role);
         Assert.Equal(toolResult, resultEntry.Content);
         Assert.Null(resultEntry.ToolName);
         Assert.Null(resultEntry.ToolArguments);
@@ -92,7 +92,7 @@ public class ConversationHistorySubscriberTests
     public void OnEvent_NonCapturedMessage_DoesNotAffectHistory()
     {
         // Arrange.
-        ConversationHistorySubscriber subscriber = new();
+        HistorySubscriber subscriber = new();
 
         // Act.
         subscriber.OnEvent(new CommandMessage(_fixture.Create<string>(), _fixture.Create<string>()));

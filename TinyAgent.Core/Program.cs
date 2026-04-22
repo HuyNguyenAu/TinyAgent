@@ -29,7 +29,7 @@ class Program
 
         MessagePublisher messagePublisher = new();
         messagePublisher.Subscribe(new ConsoleMessageSubscriber());
-        messagePublisher.Subscribe(new ConversationHistorySubscriber());
+        messagePublisher.Subscribe(new HistorySubscriber());
 
         Handler handler = new(inputProvider, openAIProvider, messagePublisher, handlerLogger);
         Agent agent = new(agentLogger);
