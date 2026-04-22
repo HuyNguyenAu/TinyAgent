@@ -31,9 +31,11 @@ class Program
 
         InputProvider inputProvider = new();
         OpenAIProvider openAIProvider = new(client);
+        StreamEventPublisher streamEventPublisher = new();
+        streamEventPublisher.Subscribe(new ConsoleStreamEventSubscriber());
 
         Agent agent = new(agentLogger);
-        Handler handler = new(inputProvider, openAIProvider, handlerLogger);
+        Handler handler = new(inputProvider, openAIProvider, streamEventPublisher, handlerLogger);
         AgentOrchestrator orchestrator = new(agent, handler, orchestratorLogger);
 
         using CancellationTokenSource cancellationTokenSource = new();

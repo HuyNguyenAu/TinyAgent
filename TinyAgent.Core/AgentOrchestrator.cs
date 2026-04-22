@@ -30,17 +30,6 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger logger)
                     currentState
                 );
 
-                if (message is TextChunkReceivedMessage textChunkReceivedMessage)
-                {
-                    Console.Write(textChunkReceivedMessage.Content);
-                    continue;
-                }
-
-                if (message is FinalOutputMessageReceived finalOutputMessage)
-                {
-                    Console.WriteLine(finalOutputMessage.Content);
-                }
-
                 agent.Trigger(message);
 
                 previousMessage = message;

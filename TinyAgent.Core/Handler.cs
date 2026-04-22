@@ -14,7 +14,7 @@ public interface IHandler
     IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken);
 }
 
-internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider, ILogger logger) : IHandler
+internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider, IStreamEventPublisher streamEventPublisher, ILogger logger) : IHandler
 {
     public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken)
     {
@@ -68,27 +68,24 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
 
         await foreach (IMessage streamMessage in openAIProvider.StreamPromptAsync(promptMessage.Content, cancellationToken))
         {
-            if (streamMessage is TextChunkReceivedMessage textChunkReceivedMessage)
+            switch (streamMessage)
             {
-                yield return textChunkReceivedMessage;
-            }
-            else if (streamMessage is ToolCallReceivedMessage toolCallReceivedMessage)
-            {
-                yield return new ToolCallMessage(toolCallReceivedMessage.ToolName, toolCallReceivedMessage.Arguments);
-            }
-            else if (streamMessage is LengthLimitReachedMessage lengthLimitReachedMessage)
-            {
-                yield return lengthLimitReachedMessage;
-                yield return new GenerationCompletedMessage();
-            }
-            else if (streamMessage is FinalOutputMessageReceived finalOutputMessageReceived)
-            {
-                yield return finalOutputMessageReceived;
-                yield return new GenerationCompletedMessage();
-            }
-            else
-            {
-                throw new UnhandledStreamMessageException(streamMessage.GetType().Name, [nameof(TextChunkReceivedMessage), nameof(ToolCallReceivedMessage), nameof(LengthLimitReachedMessage), nameof(FinalOutputMessageReceived)]);
+                case TextChunkReceivedMessage textChunkReceivedMessage:
+                    streamEventPublisher.Publish(textChunkReceivedMessage);
+                    break;
+                case LengthLimitReachedMessage lengthLimitReachedMessage:
+                    streamEventPublisher.Publish(lengthLimitReachedMessage);
+                    yield return new GenerationCompletedMessage();
+                    break;
+                case FinalOutputMessageReceived finalOutputMessageReceived:
+                    streamEventPublisher.Publish(finalOutputMessageReceived);
+                    yield return new GenerationCompletedMessage();
+                    break;
+                case ToolCallReceivedMessage toolCallReceivedMessage:
+                    yield return new ToolCallMessage(toolCallReceivedMessage.ToolName, toolCallReceivedMessage.Arguments);
+                    break;
+                default:
+                    throw new UnhandledStreamMessageException(streamMessage.GetType().Name, [nameof(TextChunkReceivedMessage), nameof(ToolCallReceivedMessage), nameof(LengthLimitReachedMessage), nameof(FinalOutputMessageReceived)]);
             }
         }
     }
