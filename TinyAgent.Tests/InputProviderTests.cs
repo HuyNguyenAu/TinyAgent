@@ -34,10 +34,10 @@ public class InputProviderTests
         InputProvider inputProvider = new();
 
         // Act & Assert.
-        foreach (Command command in Enum.GetValues<Command>())
+        foreach (string command in new[] { Command.New, Command.Quit })
         {
-            string commandValue = $"/{command.ToString().ToLower()}";
-            bool result = inputProvider.TryParseCommand(commandValue, out Command parsedCommand);
+            string commandValue = $"/{command}";
+            bool result = inputProvider.TryParseCommand(commandValue, out string parsedCommand);
 
             Assert.True(result);
             Assert.Equal(command, parsedCommand);
@@ -51,10 +51,10 @@ public class InputProviderTests
         InputProvider inputProvider = new();
 
         // Act.
-        bool result = inputProvider.TryParseCommand($"/{_fixture.Create<string>()}", out Command parsedCommand);
+        bool result = inputProvider.TryParseCommand($"/{_fixture.Create<string>()}", out string parsedCommand);
 
         // Assert.
         Assert.False(result);
-        Assert.Equal(Command.Unknown, parsedCommand);
+        Assert.Equal(string.Empty, parsedCommand);
     }
 }

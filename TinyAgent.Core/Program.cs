@@ -2,23 +2,18 @@
 using OpenAI;
 using OpenAI.Chat;
 using System.ClientModel;
-using System.Runtime.CompilerServices;
 
-[assembly: InternalsVisibleTo("TinyAgent.Tests")]
 namespace TinyAgent.Core;
 
 class Program
 {
     static void Main()
     {
-        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder =>
-        {
-            builder.AddConsole();
-        });
+        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
 
-        Logger<IAgent> agentLogger = new(loggerFactory);
-        Logger<Handler> handlerLogger = new(loggerFactory);
-        Logger<IAgentOrchestrator> orchestratorLogger = new(loggerFactory);
+        ILogger<Agent> agentLogger = loggerFactory.CreateLogger<Agent>();
+        ILogger<Handler> handlerLogger = loggerFactory.CreateLogger<Handler>();
+        ILogger<AgentOrchestrator> orchestratorLogger = loggerFactory.CreateLogger<AgentOrchestrator>();
 
         ChatClient client = new(
             "MODEL_NAME",
@@ -31,11 +26,12 @@ class Program
 
         InputProvider inputProvider = new();
         OpenAIProvider openAIProvider = new(client);
-        StreamEventPublisher streamEventPublisher = new();
-        streamEventPublisher.Subscribe(new ConsoleStreamEventSubscriber());
 
+        MessagePublisher messagePublisher = new();
+        messagePublisher.Subscribe(new ConsoleMessageSubscriber());
+
+        Handler handler = new(inputProvider, openAIProvider, messagePublisher, handlerLogger);
         Agent agent = new(agentLogger);
-        Handler handler = new(inputProvider, openAIProvider, streamEventPublisher, handlerLogger);
         AgentOrchestrator orchestrator = new(agent, handler, orchestratorLogger);
 
         using CancellationTokenSource cancellationTokenSource = new();

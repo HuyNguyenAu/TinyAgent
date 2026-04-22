@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using Microsoft.Extensions.Logging;
+using System.Runtime.CompilerServices;
 
 namespace TinyAgent.Core;
 
@@ -14,11 +15,14 @@ public interface IHandler
     IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken);
 }
 
-internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider, IStreamEventPublisher streamEventPublisher, ILogger logger) : IHandler
+internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider, IMessagePublisher messagePublisher, ILogger<Handler> logger) : IHandler
 {
     public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken)
     {
-        logger.LogDebug("Handling state: {State}", state);
+        if (logger.IsEnabled(LogLevel.Debug))
+        {
+            logger.LogDebug("Handling state: {State}", state);
+        }
 
         return state switch
         {
@@ -48,16 +52,18 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
             throw new ArgumentException($"Expected message of type {nameof(InputMessage)} but received {message.GetType().Name}");
         }
 
-        if (inputProvider.TryParseCommand(inputReceivedMessage.Content, out Command command))
+        if (inputProvider.TryParseCommand(inputReceivedMessage.Content, out string commandName))
         {
-            yield return new CommandMessage(command.ToString(), string.Empty);
-            yield break;
+            yield return new CommandMessage(commandName, string.Empty);
         }
-
-        yield return new PromptMessage(inputReceivedMessage.Content);
+        else
+        {
+            yield return new PromptMessage(inputReceivedMessage.Content);
+        }
     }
 
-    private IAsyncEnumerable<IMessage> OnExecuteCommandAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+    private static IAsyncEnumerable<IMessage> OnExecuteCommandAsync(CancellationToken cancellationToken)
+        => AsyncEnumerable.Empty<IMessage>();
 
     private async IAsyncEnumerable<IMessage> OnGenerateAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -71,14 +77,14 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
             switch (streamMessage)
             {
                 case TextChunkReceivedMessage textChunkReceivedMessage:
-                    streamEventPublisher.Publish(textChunkReceivedMessage);
+                    messagePublisher.Publish(textChunkReceivedMessage);
                     break;
                 case LengthLimitReachedMessage lengthLimitReachedMessage:
-                    streamEventPublisher.Publish(lengthLimitReachedMessage);
+                    messagePublisher.Publish(lengthLimitReachedMessage);
                     yield return new GenerationCompletedMessage();
                     break;
                 case FinalOutputMessageReceived finalOutputMessageReceived:
-                    streamEventPublisher.Publish(finalOutputMessageReceived);
+                    messagePublisher.Publish(finalOutputMessageReceived);
                     yield return new GenerationCompletedMessage();
                     break;
                 case ToolCallReceivedMessage toolCallReceivedMessage:
@@ -90,8 +96,15 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
         }
     }
 
-    private IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-    private IAsyncEnumerable<IMessage> OnHandleErrorAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-    private IAsyncEnumerable<IMessage> OnPanicAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
-    private IAsyncEnumerable<IMessage> OnTerminatedAsync(CancellationToken cancellationToken) => throw new NotImplementedException();
+    private static IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken)
+        => AsyncEnumerable.Empty<IMessage>();
+
+    private static IAsyncEnumerable<IMessage> OnHandleErrorAsync(CancellationToken cancellationToken)
+        => AsyncEnumerable.Empty<IMessage>();
+
+    private static IAsyncEnumerable<IMessage> OnPanicAsync(CancellationToken cancellationToken)
+        => AsyncEnumerable.Empty<IMessage>();
+
+    private static IAsyncEnumerable<IMessage> OnTerminatedAsync(CancellationToken cancellationToken)
+        => AsyncEnumerable.Empty<IMessage>();
 }

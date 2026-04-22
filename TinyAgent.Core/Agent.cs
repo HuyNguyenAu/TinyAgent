@@ -1,6 +1,6 @@
-﻿namespace TinyAgent.Core;
+﻿using Microsoft.Extensions.Logging;
 
-using System;
+namespace TinyAgent.Core;
 
 #region Types
 
@@ -30,142 +30,83 @@ public sealed class TriggerException(State currentState, IMessage message, Excep
 
 #region Messages
 
-public sealed record InputMessage(string Content) : Message;
-public sealed record PromptMessage(string Content) : Message;
-public sealed record CommandMessage(string Name, string Arguments) : Message;
-public sealed record CommandCompletedMessage() : Message;
-public sealed record ToolCallMessage(string ToolName, string Arguments) : Message;
-public sealed record ToolResultMessage(string Content) : Message;
-public sealed record ToolErrorMessage(string Reason) : Message;
-public sealed record RetryMessage() : Message;
-public sealed record AbortMessage() : Message;
-public sealed record GenerationCompletedMessage() : Message;
-public sealed record ResetMessage() : Message;
-public sealed record SystemExceptionMessage(Exception Exception) : Message;
-public sealed record RebootMessage() : Message;
-public sealed record ShutdownMessage() : Message;
-
-#endregion
-
-#region States
-
-public interface IState
-{
-    public State Identity { get; }
-    IState Transition(IMessage message);
-}
-
-internal sealed class IdleState : IState
-{
-    public State Identity => State.Idle;
-    public IState Transition(IMessage message) => message switch
-    {
-        InputMessage => new ParseInputState(),
-        _ => throw new TransitionException(Identity, message.Type, [nameof(InputMessage)])
-    };
-}
-
-internal sealed class ParseInputState : IState
-{
-    public State Identity => State.ParseInput;
-    public IState Transition(IMessage message) => message switch
-    {
-        PromptMessage => new GenerateState(),
-        CommandMessage => new ExecuteCommandState(),
-        _ => throw new TransitionException(Identity, message.Type, [nameof(PromptMessage), nameof(CommandMessage)])
-    };
-}
-
-internal sealed class ExecuteCommandState : IState
-{
-    public State Identity => State.ExecuteCommand;
-    public IState Transition(IMessage message) => message switch
-    {
-        CommandCompletedMessage => new IdleState(),
-        SystemExceptionMessage => new PanicState(),
-        _ => throw new TransitionException(Identity, message.Type, [nameof(CommandCompletedMessage), nameof(SystemExceptionMessage)])
-    };
-}
-
-internal sealed class GenerateState : IState
-{
-    public State Identity => State.Generate;
-    public IState Transition(IMessage message) => message switch
-    {
-        ToolCallMessage => new InvokeExtensionState(),
-        GenerationCompletedMessage => new IdleState(),
-        _ => throw new TransitionException(Identity, message.Type, [nameof(ToolCallMessage), nameof(GenerationCompletedMessage)])
-    };
-}
-
-internal sealed class InvokeExtensionState : IState
-{
-    public State Identity => State.InvokeExtension;
-    public IState Transition(IMessage message) => message switch
-    {
-        ToolResultMessage => new GenerateState(),
-        ToolErrorMessage => new HandleErrorState(),
-        _ => throw new TransitionException(Identity, message.Type, [nameof(ToolResultMessage), nameof(ToolErrorMessage)])
-    };
-}
-
-internal sealed class HandleErrorState : IState
-{
-    public State Identity => State.HandleError;
-    public IState Transition(IMessage message) => message switch
-    {
-        RetryMessage => new GenerateState(),
-        AbortMessage => new IdleState(),
-        _ => throw new TransitionException(Identity, message.Type, [nameof(RetryMessage), nameof(AbortMessage)])
-    };
-}
-
-public sealed class PanicState : IState
-{
-    public State Identity => State.Panic;
-    public IState Transition(IMessage message) => message switch
-    {
-        RebootMessage => new IdleState(),
-        ShutdownMessage => new TerminatedState(),
-        _ => throw new TransitionException(Identity, message.Type, [nameof(RebootMessage), nameof(ShutdownMessage)])
-    };
-}
-
-internal sealed class TerminatedState : IState
-{
-    public State Identity => State.Terminated;
-    public IState Transition(IMessage message) => this;
-}
+public sealed record InputMessage(string Content): IMessage;
+public sealed record PromptMessage(string Content): IMessage;
+public sealed record CommandMessage(string Name, string Arguments): IMessage;
+public sealed record CommandCompletedMessage(): IMessage;
+public sealed record ToolCallMessage(string ToolName, string Arguments): IMessage;
+public sealed record ToolResultMessage(string Content): IMessage;
+public sealed record ToolErrorMessage(string Reason): IMessage;
+public sealed record RetryMessage(): IMessage;
+public sealed record AbortMessage(): IMessage;
+public sealed record GenerationCompletedMessage(): IMessage;
+public sealed record ResetMessage(): IMessage;
+public sealed record SystemExceptionMessage(Exception Exception): IMessage;
+public sealed record RebootMessage(): IMessage;
+public sealed record ShutdownMessage(): IMessage;
 
 #endregion
 
 public interface IAgent
 {
-    public IState CurrentState { get; }
+    public State CurrentState { get; }
     public void Trigger(IMessage message);
 }
 
-internal sealed class Agent(ILogger logger) : IAgent
+internal sealed class Agent(ILogger<Agent> logger) : IAgent
 {
-    public IState CurrentState { get; private set; } = new IdleState();
+    public State CurrentState { get; private set; } = State.Idle;
 
     public void Trigger(IMessage message)
     {
         try
         {
-            IState nextState = CurrentState.Transition(message);
+            string[] expectedTypes = CurrentState switch
+            {
+                State.Idle => [nameof(InputMessage)],
+                State.ParseInput => [nameof(PromptMessage), nameof(CommandMessage)],
+                State.ExecuteCommand => [nameof(CommandCompletedMessage), nameof(SystemExceptionMessage)],
+                State.Generate => [nameof(ToolCallMessage), nameof(GenerationCompletedMessage)],
+                State.InvokeExtension => [nameof(ToolResultMessage), nameof(ToolErrorMessage)],
+                State.HandleError => [nameof(RetryMessage), nameof(AbortMessage)],
+                State.Panic => [nameof(RebootMessage), nameof(ShutdownMessage)],
+                State.Terminated => [],
+                _ => throw new InvalidOperationException($"Unhandled state: {CurrentState}")
+            };
+
+            State nextState = CurrentState switch
+            {
+                State.Idle when message is InputMessage => State.ParseInput,
+                State.ParseInput when message is PromptMessage => State.Generate,
+                State.ParseInput when message is CommandMessage => State.ExecuteCommand,
+                State.ExecuteCommand when message is CommandCompletedMessage => State.Idle,
+                State.ExecuteCommand when message is SystemExceptionMessage => State.Panic,
+                State.Generate when message is ToolCallMessage => State.InvokeExtension,
+                State.Generate when message is GenerationCompletedMessage => State.Idle,
+                State.InvokeExtension when message is ToolResultMessage => State.Generate,
+                State.InvokeExtension when message is ToolErrorMessage => State.HandleError,
+                State.HandleError when message is RetryMessage => State.Generate,
+                State.HandleError when message is AbortMessage => State.Idle,
+                State.Panic when message is RebootMessage => State.Idle,
+                State.Panic when message is ShutdownMessage => State.Terminated,
+                State.Terminated => State.Terminated,
+                _ => throw new TransitionException(CurrentState, message.GetType().Name, expectedTypes)
+            };
 
             CurrentState = nextState;
 
-            logger.LogDebug(
-                "Transitioned to state {State} on message {MessageType}",
-                CurrentState.Identity,
-                message.GetType().Name
-            );
+            if (logger.IsEnabled(LogLevel.Debug))
+            {
+                logger.LogDebug(
+                    "Transitioned to state {State} on message {MessageType}",
+                    CurrentState,
+                    message.GetType().Name
+                );
+            }
         }
         catch (Exception e)
         {
-            throw new TriggerException(CurrentState.Identity, message, e);
+            throw new TriggerException(CurrentState, message, e);
         }
     }
 }

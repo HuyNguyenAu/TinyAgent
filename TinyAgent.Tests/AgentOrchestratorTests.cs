@@ -1,4 +1,5 @@
-﻿using Moq;
+﻿using Microsoft.Extensions.Logging;
+using Moq;
 using TinyAgent.Core;
 using Xunit;
 
@@ -40,7 +41,7 @@ public class AgentOrchestratorTests
         Mock<IMessage> panicMessage = new();
 
         Mock<IAgent> mockAgent = new();
-        mockAgent.SetupSequence(agent => agent.CurrentState.Identity)
+        mockAgent.SetupSequence(agent => agent.CurrentState)
             .Returns(State.Idle)
             .Returns(State.Panic);
 
@@ -50,7 +51,7 @@ public class AgentOrchestratorTests
         mockHandler.Setup(handler => handler.HandleAsync(State.Panic, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
             .Returns(new List<IMessage> { panicMessage.Object }.ToAsyncEnumerable());
 
-        Mock<ILogger> loggerMock = new();
+        Mock<ILogger<AgentOrchestrator>> loggerMock = new();
 
         CancellationTokenSource cancellationTokenSource = new();
         AgentOrchestrator orchestrator = new AgentOrchestrator(mockAgent.Object, mockHandler.Object, loggerMock.Object);
@@ -72,7 +73,7 @@ public class AgentOrchestratorTests
         // Arrange.
         Mock<IAgent> mockAgent = new();
         Mock<IHandler> mockHandler = new();
-        Mock<ILogger> loggerMock = new();
+        Mock<ILogger<AgentOrchestrator>> loggerMock = new();
 
         CancellationTokenSource cancellationTokenSource = new(0);
         AgentOrchestrator orchestrator = new(mockAgent.Object, mockHandler.Object, loggerMock.Object);

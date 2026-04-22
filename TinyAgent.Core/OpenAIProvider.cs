@@ -7,10 +7,10 @@ namespace TinyAgent.Core;
 
 #region Messages
 
-public sealed record TextChunkReceivedMessage(string Content) : Message;
-public sealed record LengthLimitReachedMessage(string Content) : Message;
-public sealed record FinalOutputMessageReceived(string Content) : Message;
-public sealed record ToolCallReceivedMessage(string ToolName, string Arguments) : Message;
+public sealed record TextChunkReceivedMessage(string Content): IMessage;
+public sealed record LengthLimitReachedMessage(string Content): IMessage;
+public sealed record FinalOutputMessageReceived(string Content): IMessage;
+public sealed record ToolCallReceivedMessage(string ToolName, string Arguments): IMessage;
 
 #endregion
 
