@@ -7,10 +7,10 @@ namespace TinyAgent.Core;
 
 #region Messages
 
-public sealed record TextChunkReceivedMessage(string Content): IMessage;
-public sealed record LengthLimitReachedMessage(string Content): IMessage;
-public sealed record FinalOutputMessageReceived(string Content): IMessage;
-public sealed record ToolCallReceivedMessage(string ToolName, string Arguments): IMessage;
+public sealed record TextChunkReceivedMessage(string Content) : IMessage;
+public sealed record LengthLimitReachedMessage(string Content) : IMessage;
+public sealed record FinalOutputMessageReceived(string Content) : IMessage;
+public sealed record ToolCallReceivedMessage(string ToolName, string Arguments) : IMessage;
 
 #endregion
 
@@ -105,7 +105,7 @@ internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
             }
         }
 
-        bool hasPromptInHistory = messages.LastOrDefault() is UserChatMessage lastUserMessage && lastUserMessage.Content[0].Text == prompt;
+        bool hasPromptInHistory = messages.LastOrDefault() is UserChatMessage lastUserMessage && string.Join("", lastUserMessage.Content.Select(part => part.Text)) == prompt;
 
         if (!string.IsNullOrWhiteSpace(prompt) && !hasPromptInHistory)
         {
