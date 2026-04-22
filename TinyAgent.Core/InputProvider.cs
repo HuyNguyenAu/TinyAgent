@@ -10,6 +10,7 @@ internal sealed class InputProvider : IInputProvider
 {
     public Task<string> GetUserInputAsync(CancellationToken cancellationToken)
     {
+        Console.Write("You: ");
         return Task.Run(() => Console.ReadLine() ?? string.Empty, cancellationToken);
     }
 

@@ -51,17 +51,30 @@ public interface IConsumer
 
 internal sealed class ConsoleConsumer : IConsumer
 {
+    private bool isFirstAssistantChunk = true;
+
     public void OnMessage(IMessage message)
     {
+
         switch (message)
         {
             case TextChunkReceivedMessage textChunkReceivedMessage:
+                if (isFirstAssistantChunk)
+                {
+                    Console.Write("Assistant: ");
+                    isFirstAssistantChunk = false;
+                }
+
                 Console.Write(textChunkReceivedMessage.Content);
                 break;
             case LengthLimitReachedMessage lengthLimitReachedMessage:
+                isFirstAssistantChunk = true;
+
                 Console.WriteLine(lengthLimitReachedMessage.Content);
                 break;
             case FinalOutputMessageReceived finalOutputMessageReceived:
+                isFirstAssistantChunk = true;
+
                 Console.WriteLine(finalOutputMessageReceived.Content);
                 break;
         }
