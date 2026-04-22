@@ -16,7 +16,7 @@ public class AgentOrchestratorTests
     [InlineData(State.HandleError)]
     [InlineData(State.Panic)]
     [InlineData(State.Terminated)]
-    public async Task Handler_HandleAsync_Should_Be_Called_For_Each_State(State state)
+    public async Task HandleAsync_Should_Be_Called_For_Each_State(State state)
     {
         // Arrange.
         Mock<IHandler> mockHandler = new();

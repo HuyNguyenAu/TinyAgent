@@ -58,7 +58,7 @@ public class AgentTests
     #endregion
 
     [Fact]
-    public void Agent_Trigger_Should_Transition_From_Idle_State()
+    public void Trigger_Should_Transition_From_Idle_State()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -81,7 +81,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Agent_Trigger_Should_Transition_From_ParseInput_State()
+    public void Trigger_Should_Transition_From_ParseInput_State()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -111,7 +111,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Agent_Trigger_Should_Transition_From_ExecuteCommand_State()
+    public void Trigger_Should_Transition_From_ExecuteCommand_State()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -141,7 +141,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Agent_Trigger_Should_Transition_From_Generate_State()
+    public void Trigger_Should_Transition_From_Generate_State()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -171,7 +171,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Agent_Trigger_Should_Transition_From_InvokeExtension_State()
+    public void Trigger_Should_Transition_From_InvokeExtension_State()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -195,7 +195,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Agent_Trigger_Should_Transition_From_HandleError_State()
+    public void Trigger_Should_Transition_From_HandleError_State()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -225,7 +225,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Agent_Trigger_Should_Transition_From_Panic_State()
+    public void Trigger_Should_Transition_From_Panic_State()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -255,7 +255,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Agent_Trigger_Should_Transition_From_Terminated_State()
+    public void Trigger_Should_Transition_From_Terminated_State()
     {
         foreach (IMessage message in MessageFixtures())
         {

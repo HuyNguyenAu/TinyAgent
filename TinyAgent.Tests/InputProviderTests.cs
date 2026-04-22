@@ -9,7 +9,7 @@ public class InputProviderTests
     private readonly Fixture _fixture = new();
 
     [Fact]
-    public async Task InputProvider_GetUserInputAsync_Should_Return_String()
+    public async Task GetUserInputAsync_Should_Return_String()
     {
         // Arrange.
         string expectedInput = _fixture.Create<string>();
@@ -28,7 +28,7 @@ public class InputProviderTests
     }
 
     [Fact]
-    public void InputProvider_TryParseCommand_Should_Return_True_For_Valid_Commands()
+    public void TryParseCommand_Should_Return_True_For_Valid_Commands()
     {
         // Arrange.
         InputProvider inputProvider = new();
@@ -45,7 +45,7 @@ public class InputProviderTests
     }
 
     [Fact]
-    public void InputProvider_TryParseCommand_Should_Return_False_For_Invalid_Commands()
+    public void TryParseCommand_Should_Return_False_For_Invalid_Commands()
     {
         // Arrange.
         InputProvider inputProvider = new();

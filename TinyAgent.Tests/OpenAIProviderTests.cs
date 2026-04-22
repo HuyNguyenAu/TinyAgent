@@ -90,7 +90,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutputMessage()
+    public async Task StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutputMessage()
     {
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Stop);
         List<IMessage> messages = await CollectProviderMessagesAsync(updates);
@@ -108,7 +108,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_TextChunks_And_LengthLimitReachedMessage()
+    public async Task StreamPromptAsync_Should_Yield_TextChunks_And_LengthLimitReachedMessage()
     {
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Length);
 
@@ -127,7 +127,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task OpenAIProvider_StreamPromptAsync_Should_Yield_ToolCallReceivedMessage()
+    public async Task StreamPromptAsync_Should_Yield_ToolCallReceivedMessage()
     {
         List<StreamingChatCompletionUpdate> updates = CreateStreamingChatToolCallUpdates(ChatFinishReason.ToolCalls);
         List<IMessage> messages = await CollectProviderMessagesAsync(updates);
@@ -144,7 +144,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task OpenAIProvider_StreamPromptAsync_EmptyContentUpdate_Should_Yield_FinalOutputMessage()
+    public async Task StreamPromptAsync_EmptyContentUpdate_Should_Yield_FinalOutputMessage()
     {
         List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
 

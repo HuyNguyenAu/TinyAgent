@@ -58,7 +58,11 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
         }
         else
         {
-            yield return new PromptMessage(inputReceivedMessage.Content);
+            PromptMessage promptMessage = new(inputReceivedMessage.Content);
+            
+            messagePublisher.Publish(promptMessage);
+            
+            yield return promptMessage;
         }
     }
 

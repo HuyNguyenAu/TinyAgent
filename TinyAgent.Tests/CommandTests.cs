@@ -12,7 +12,7 @@ public class CommandTests
     [InlineData("/QuIt", "quit")]
     [InlineData("/new  ", "new")]
     [InlineData("/quit\t", "quit")]
-    public void Command_TryParse_Should_Return_True_For_Valid_Command(string value, string expectedCommand)
+    public void TryParse_Should_Return_True_For_Valid_Command(string value, string expectedCommand)
     {
         // Act.
         bool result = Command.TryParse(value, out string commandName);
@@ -31,7 +31,7 @@ public class CommandTests
     [InlineData("/unknown")]
     [InlineData("/new command")]
     [InlineData("/-new")]
-    public void Command_TryParse_Should_Return_False_For_Invalid_Command(string value)
+    public void TryParse_Should_Return_False_For_Invalid_Command(string value)
     {
         // Act.
         bool result = Command.TryParse(value, out string commandName);

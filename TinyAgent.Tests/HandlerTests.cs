@@ -13,7 +13,7 @@ public class HandlerTests
     #region Idle State
 
     [Fact]
-    public async Task Handler_HandleAsync_IdleState_Should_Return_InputReceivedMessage()
+    public async Task HandleAsync_IdleState_Should_Return_InputReceivedMessage()
     {
         // Arrange.
         string expectedInput = _fixture.Create<string>();
@@ -46,7 +46,7 @@ public class HandlerTests
     #region ParseInput State
 
     [Fact]
-    public async Task Handler_HandleAsync_ParseInputState_IsCommand_Should_Return_CommandMessage()
+    public async Task HandleAsync_ParseInputState_IsCommand_Should_Return_CommandMessage()
     {
         // Arrange.
         string expectedCommand = Command.New;
@@ -83,7 +83,7 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task Handler_HandleAsync_ParseInputState_NotCommand_Should_Return_PromptReceivedMessage()
+    public async Task HandleAsync_ParseInputState_NotCommand_Should_Return_PromptReceivedMessage()
     {
         // Arrange.
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -112,7 +112,7 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task Handler_HandleAsync_ParseInputState_NotInputReceivedMessage_Should_Throw_ArgumentException()
+    public async Task HandleAsync_ParseInputState_NotInputReceivedMessage_Should_Throw_ArgumentException()
     {
         // Arrange.
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -140,7 +140,7 @@ public class HandlerTests
     #region Generate State
 
     [Fact]
-    public async Task Handler_HandleAsync_GenerateState_TextChunkReceivedMessage_Should_Return_Messages()
+    public async Task HandleAsync_GenerateState_TextChunkReceivedMessage_Should_Return_Messages()
     {
         // Arrange.
         IMessage[] expectedMessages = [.. _fixture.CreateMany<TextChunkReceivedMessage>()];
@@ -169,7 +169,7 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task Handler_HandleAsync_GenerateState_ToolCallReceivedMessage_Should_Return_ExtensionCallMessage()
+    public async Task HandleAsync_GenerateState_ToolCallReceivedMessage_Should_Return_ExtensionCallMessage()
     {
         // Arrange.
         IMessage[] expectedMessages = [_fixture.Create<ToolCallReceivedMessage>()];
@@ -199,7 +199,7 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task Handler_HandleAsync_GenerateState_LengthLimitReachedMessage_Should_Return_GenerationCompletedMessage()
+    public async Task HandleAsync_GenerateState_LengthLimitReachedMessage_Should_Return_GenerationCompletedMessage()
     {
         // Arrange.
         IMessage[] expectedMessages = [_fixture.Create<LengthLimitReachedMessage>()];
@@ -229,7 +229,7 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task Handler_HandleAsync_GenerateState_FinalOutputMessageReceived_Should_Publish_And_Return_GenerationCompletedMessage()
+    public async Task HandleAsync_GenerateState_FinalOutputMessageReceived_Should_Publish_And_Return_GenerationCompletedMessage()
     {
         // Arrange.
         IMessage[] expectedMessages = [_fixture.Create<FinalOutputMessageReceived>()];
@@ -260,7 +260,7 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task Handler_HandleAsync_GenerateState_NotPromptReceivedMessage_Should_Throw_ArgumentException()
+    public async Task HandleAsync_GenerateState_NotPromptReceivedMessage_Should_Throw_ArgumentException()
     {
         // Arrange.
         EmptyMessage emptyMessage = new();
