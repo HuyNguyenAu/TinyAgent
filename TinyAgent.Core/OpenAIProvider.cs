@@ -16,17 +16,16 @@ public sealed record ToolCallReceivedMessage(string ToolName, string Arguments) 
 
 public interface IOpenAIProvider
 {
-    IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, IReadOnlyList<HistoryEntry> history, CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, CancellationToken cancellationToken);
 }
 
-internal sealed class OpenAIProvider(ChatClient client) : IOpenAIProvider
+internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer historyConsumer) : IOpenAIProvider
 {
     public async IAsyncEnumerable<IMessage> StreamPromptAsync(
         string prompt,
-        IReadOnlyList<HistoryEntry> history,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        IReadOnlyList<ChatMessage> chatMessages = BuildChatMessages(history, prompt);
+        IReadOnlyList<ChatMessage> chatMessages = BuildChatMessages(historyConsumer.GetHistory(), prompt);
 
         AsyncCollectionResult<StreamingChatCompletionUpdate> updates =
             client.CompleteChatStreamingAsync(chatMessages, cancellationToken: cancellationToken);

@@ -24,16 +24,16 @@ class Program
             }
         );
 
-        InputProvider inputProvider = new();
-        OpenAIProvider openAIProvider = new(client);
-
+        HistoryConsumer historyConsumer = new();
         MessagePublisher messagePublisher = new();
-        messagePublisher.Subscribe(new ConsoleMessageSubscriber());
 
-        HistorySubscriber historySubscriber = new();
-        messagePublisher.Subscribe(historySubscriber);
+        messagePublisher.Register(new ConsoleConsumer());
+        messagePublisher.Register(historyConsumer);
 
-        Handler handler = new(inputProvider, openAIProvider, messagePublisher, historySubscriber, handlerLogger);
+        InputProvider inputProvider = new();
+        OpenAIProvider openAIProvider = new(client, historyConsumer);
+
+        Handler handler = new(inputProvider, openAIProvider, messagePublisher, handlerLogger);
         Agent agent = new(agentLogger);
         AgentOrchestrator orchestrator = new(agent, handler, orchestratorLogger);
 

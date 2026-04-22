@@ -5,11 +5,11 @@ namespace TinyAgent.Tests;
 
 public class MessageBusTests
 {
-    private sealed class TestSubscriber : IMessageSubscriber
+    private sealed class TestConsumer : IConsumer
     {
         public readonly List<IMessage> ReceivedMessages = [];
 
-        public void OnEvent(IMessage message)
+        public void OnMessage(IMessage message)
         {
             ReceivedMessages.Add(message);
         }
@@ -23,38 +23,38 @@ public class MessageBusTests
 
         MessagePublisher publisher = new();
 
-        TestSubscriber subscriber = new();
-        publisher.Subscribe(subscriber);
+        TestConsumer consumer = new();
+        publisher.Register(consumer);
 
         // Act.
         publisher.Publish(message);
 
         // Assert.
-        Assert.Single(subscriber.ReceivedMessages);
-        Assert.Same(message, subscriber.ReceivedMessages[0]);
+        Assert.Single(consumer.ReceivedMessages);
+        Assert.Same(message, consumer.ReceivedMessages[0]);
     }
 
     [Fact]
-    public void Publish_Should_InvokeAllSubscribedSubscribers()
+    public void Publish_Should_InvokeAllSubscribedConsumers()
     {
         // Arrange.
         IMessage message = new LengthLimitReachedMessage("limit reached");
         
-        TestSubscriber firstSubscriber = new();
-        TestSubscriber secondSubscriber = new();
+        TestConsumer firstConsumer = new();
+        TestConsumer secondConsumer = new();
 
         MessagePublisher publisher = new();
-        publisher.Subscribe(firstSubscriber);
-        publisher.Subscribe(secondSubscriber);
+        publisher.Register(firstConsumer);
+        publisher.Register(secondConsumer);
 
         // Act.
         publisher.Publish(message);
 
         // Assert.
-        Assert.Single(firstSubscriber.ReceivedMessages);
-        Assert.Same(message, firstSubscriber.ReceivedMessages[0]);
+        Assert.Single(firstConsumer.ReceivedMessages);
+        Assert.Same(message, firstConsumer.ReceivedMessages[0]);
 
-        Assert.Single(secondSubscriber.ReceivedMessages);
-        Assert.Same(message, secondSubscriber.ReceivedMessages[0]);
+        Assert.Single(secondConsumer.ReceivedMessages);
+        Assert.Same(message, secondConsumer.ReceivedMessages[0]);
     }
 }

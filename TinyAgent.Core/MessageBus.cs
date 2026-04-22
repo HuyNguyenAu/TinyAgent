@@ -4,54 +4,54 @@ namespace TinyAgent.Core;
 
 public interface IMessage;
 
-#region Message Publisher
+#region Publishers
 
-public interface IMessagePublisher
+public interface IPublisher
 {
     void Publish(IMessage message);
-    void Subscribe(IMessageSubscriber subscriber);
+    void Register(IConsumer consumers);
 }
 
-internal sealed class MessagePublisher : IMessagePublisher
+internal sealed class MessagePublisher : IPublisher
 {
-    private readonly List<IMessageSubscriber> _subscribers = [];
+    private readonly List<IConsumer> _consumers = [];
 
     public void Publish(IMessage message)
     {
-        List<IMessageSubscriber> subscribers;
+        List<IConsumer> subscribers;
 
-        lock (_subscribers)
+        lock (_consumers)
         {
-            subscribers = [.. _subscribers];
+            subscribers = [.. _consumers];
         }
 
-        foreach (IMessageSubscriber subscriber in subscribers)
+        foreach (IConsumer subscriber in subscribers)
         {
-            subscriber.OnEvent(message);
+            subscriber.OnMessage(message);
         }
     }
 
-    public void Subscribe(IMessageSubscriber subscriber)
+    public void Register(IConsumer consumer)
     {
-        lock (_subscribers)
+        lock (_consumers)
         {
-            _subscribers.Add(subscriber);
+            _consumers.Add(consumer);
         }
     }
 }
 
 #endregion
 
-#region Message Subscriber
+#region Consumers
 
-public interface IMessageSubscriber
+public interface IConsumer
 {
-    void OnEvent(IMessage message);
+    void OnMessage(IMessage message);
 }
 
-internal sealed class ConsoleMessageSubscriber : IMessageSubscriber
+internal sealed class ConsoleConsumer : IConsumer
 {
-    public void OnEvent(IMessage message)
+    public void OnMessage(IMessage message)
     {
         switch (message)
         {
@@ -86,24 +86,26 @@ public sealed record HistoryEntry(
     string? ToolArguments = null
 );
 
-public sealed class HistorySubscriber : IMessageSubscriber
+public interface IHistoryConsumer : IConsumer
+{
+    IReadOnlyList<HistoryEntry> GetHistory();
+}
+
+internal sealed class HistoryConsumer : IHistoryConsumer
 {
     private readonly List<HistoryEntry> _entries = [];
     private readonly StringBuilder _assistantBuffer = new();
     private readonly Lock _sync = new();
 
-    public IReadOnlyList<HistoryEntry> History
+    public IReadOnlyList<HistoryEntry> GetHistory()
     {
-        get
+        lock (_sync)
         {
-            lock (_sync)
-            {
-                return [.. _entries];
-            }
+            return [.. _entries];
         }
     }
 
-    public void OnEvent(IMessage message)
+    public void OnMessage(IMessage message)
     {
         lock (_sync)
         {

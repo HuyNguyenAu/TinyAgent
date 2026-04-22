@@ -82,21 +82,24 @@ public class OpenAIProviderTests
         return mockClient;
     }
 
-    private async Task<List<IMessage>> CollectProviderMessagesAsync(List<StreamingChatCompletionUpdate> updates, IReadOnlyList<HistoryEntry> history)
+    private async Task<List<IMessage>> CollectProviderMessagesAsync(List<StreamingChatCompletionUpdate> updates, IHistoryConsumer historyConsumer)
     {
-        OpenAIProvider provider = new(CreateChatClientMock(updates).Object);
+        OpenAIProvider provider = new(CreateChatClientMock(updates).Object, historyConsumer);
 
-        return await provider.StreamPromptAsync(_fixture.Create<string>(), history, CancellationToken.None).ToListAsync();
+        return await provider.StreamPromptAsync(_fixture.Create<string>(), CancellationToken.None).ToListAsync();
     }
 
     [Fact]
     public async Task StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutputMessage()
     {
         // Arrange.
+        Mock<IHistoryConsumer> historyConsumerMock = new();
+        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Stop);
-        
+
         // Act.
-        List<IMessage> messages = await CollectProviderMessagesAsync(updates, []);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates, historyConsumerMock.Object);
 
         // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
@@ -115,10 +118,13 @@ public class OpenAIProviderTests
     public async Task StreamPromptAsync_Should_Yield_TextChunks_And_LengthLimitReachedMessage()
     {
         // Arrange.
+        Mock<IHistoryConsumer> historyConsumerMock = new();
+        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Length);
 
         // Act.
-        List<IMessage> messages = await CollectProviderMessagesAsync(updates, []);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates, historyConsumerMock.Object);
 
         // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
@@ -137,6 +143,14 @@ public class OpenAIProviderTests
     public async Task StreamPromptAsync_Should_Send_History_As_ChatMessages()
     {
         // Arrange.
+        IReadOnlyList<HistoryEntry> history = [
+            new HistoryEntry(HistoryEntryRole.User, "hello"),
+            new HistoryEntry(HistoryEntryRole.Assistant, "hi there")
+        ];
+
+        Mock<IHistoryConsumer> historyConsumerMock = new();
+        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
+
         List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
         List<ChatMessage>? capturedMessages = null;
 
@@ -145,14 +159,10 @@ public class OpenAIProviderTests
                   .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
                   .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
-        OpenAIProvider provider = new(mockClient.Object);
-        IReadOnlyList<HistoryEntry> history = [
-            new HistoryEntry(HistoryEntryRole.User, "hello"),
-            new HistoryEntry(HistoryEntryRole.Assistant, "hi there")
-        ];
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
 
         // Act.
-        await provider.StreamPromptAsync("what's next?", history, CancellationToken.None).ToListAsync();
+        await provider.StreamPromptAsync("what's next?", CancellationToken.None).ToListAsync();
 
         // Assert.
         Assert.NotNull(capturedMessages);
@@ -169,10 +179,13 @@ public class OpenAIProviderTests
     public async Task StreamPromptAsync_Should_Yield_ToolCallReceivedMessage()
     {
         // Arrange.
+        Mock<IHistoryConsumer> historyConsumerMock = new();
+        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+
         List<StreamingChatCompletionUpdate> updates = CreateStreamingChatToolCallUpdates(ChatFinishReason.ToolCalls);
-        
+
         // Act.
-        List<IMessage> messages = await CollectProviderMessagesAsync(updates, []);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates, historyConsumerMock.Object);
 
         // Assert.
         Assert.Equal(updates.SelectMany(item => item.ToolCallUpdates.Select(update => update.Index)).Distinct().Count(), messages.Count);
@@ -190,14 +203,16 @@ public class OpenAIProviderTests
     public async Task StreamPromptAsync_EmptyContentUpdate_Should_Yield_FinalOutputMessage()
     {
         // Arrange.
+        Mock<IHistoryConsumer> historyConsumerMock = new();
+        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+
         List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
 
         // Act.
-        List<IMessage> messages = await CollectProviderMessagesAsync(updates, []);
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates, historyConsumerMock.Object);
 
         // Assert.
         Assert.Equal(updates.Count, messages.Count);
-
         Assert.IsType<FinalOutputMessageReceived>(messages[0]);
     }
 }

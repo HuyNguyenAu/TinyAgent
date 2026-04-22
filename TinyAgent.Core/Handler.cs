@@ -15,7 +15,7 @@ public interface IHandler
     IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken);
 }
 
-internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider, IMessagePublisher messagePublisher, HistorySubscriber historySubscriber, ILogger<Handler> logger) : IHandler
+internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider, IPublisher messagePublisher, ILogger<Handler> logger) : IHandler
 {
     public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken)
     {
@@ -76,7 +76,7 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
             throw new ArgumentException($"Expected message of type {nameof(PromptMessage)} but received {message.GetType().Name}");
         }
 
-        await foreach (IMessage streamMessage in openAIProvider.StreamPromptAsync(promptMessage.Content, historySubscriber.History, cancellationToken))
+        await foreach (IMessage streamMessage in openAIProvider.StreamPromptAsync(promptMessage.Content, cancellationToken))
         {
             switch (streamMessage)
             {
