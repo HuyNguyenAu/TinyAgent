@@ -1,6 +1,10 @@
 ﻿namespace TinyAgent.Core;
 
+#region Messages
+
 public sealed record EmptyMessage() : Message;
+
+#endregion
 
 public interface IAgentOrchestrator
 {

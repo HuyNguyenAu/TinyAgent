@@ -13,8 +13,8 @@ public class AgentOrchestratorTests
     [InlineData(State.Generate)]
     [InlineData(State.InvokeExtension)]
     [InlineData(State.HandleError)]
-    [InlineData(State.CleanUp)]
     [InlineData(State.Panic)]
+    [InlineData(State.Terminated)]
     public async Task Handler_HandleAsync_Should_Be_Called_For_Each_State(State state)
     {
         // Arrange.
@@ -39,12 +39,12 @@ public class AgentOrchestratorTests
         Mock<IMessage> idleMessage = new();
         Mock<IMessage> panicMessage = new();
 
-        Mock<IAgent> mockAgent = new Mock<IAgent>();
+        Mock<IAgent> mockAgent = new();
         mockAgent.SetupSequence(agent => agent.CurrentState.Identity)
             .Returns(State.Idle)
             .Returns(State.Panic);
 
-        Mock<IHandler> mockHandler = new Mock<IHandler>();
+        Mock<IHandler> mockHandler = new();
         mockHandler.Setup(handler => handler.HandleAsync(State.Idle, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
             .Returns(new List<IMessage> { idleMessage.Object }.ToAsyncEnumerable());
         mockHandler.Setup(handler => handler.HandleAsync(State.Panic, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
