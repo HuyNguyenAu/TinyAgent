@@ -1,4 +1,5 @@
 ---
+name: pdf-processing
 license: MIT
 metadata:
   author: example-org

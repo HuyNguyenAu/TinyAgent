@@ -6,96 +6,166 @@ namespace TinyAgent.Tests;
 public class SkillProviderTests
 {
     [Theory]
-    [InlineData("data/good_skill", true)]
-    [InlineData("data/missing_assets", true)]
-    [InlineData("data/missing_references", true)]
-    [InlineData("data/missing_scripts", true)]
-    [InlineData("data/missing_skill", false)]
-    [InlineData("data/bad_references", false)]
-    [InlineData("data/bad_scripts", false)]
-    public void ValidateDirectory_ValidDirectory(string relativePath, bool valid)
+    [InlineData("data/good_skill")]
+    [InlineData("data/missing_assets")]
+    [InlineData("data/missing_references")]
+    [InlineData("data/missing_scripts")]
+    public void ValidateDirectory_ValidSkillDirectory_ReturnsTrue(string relativePath)
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
-        SkillProvider skillProvider = new();
-
-        if (valid)
-        {
-            // Act.
-            bool result = skillProvider.ValidateDirectory(testDir);
-
-            // Assert.
-            Assert.Equal(valid, result);
-        }
-        else
-        {
-            // Act & Assert.
-            Assert.Throws<SkillDirectoryValidationException>(() => skillProvider.ValidateDirectory(testDir));
-        }
-    }
-
-    [Fact]
-    public async Task ParseAsync_SKILL_Should_Return_SkillMessage()
-    {
-        // Arrange.
-        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        string skillPath = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "SKILL.md");
-        string skillContent = await File.ReadAllTextAsync(skillPath, cancellationToken);
-        SkillProvider skillProvider = new();
+        SkillProvider provider = new();
 
         // Act.
-        SkillMessage result = skillProvider.Parse(skillContent);
+        bool isValid = provider.ValidateDirectory(testDir);
 
         // Assert.
-        Assert.NotNull(result);
-        Assert.IsType<SkillMessage>(result);
-
-        Assert.Equal("pdf-processing", result.Name);
-        Assert.Equal("Extract PDF text, fill forms, merge files. Use when handling PDFs.", result.Description);
-        Assert.Equal("MIT", result.License);
-
-        Assert.NotNull(result.Metadata);
-        Assert.True(result.Metadata.ContainsKey("author"));
-        Assert.Equal("example-org", result.Metadata["author"]);
-        Assert.True(result.Metadata.ContainsKey("version"));
-        Assert.Equal("1.0", result.Metadata["version"]);
-
-        Assert.Equal("# PDF Processing Skill\nThis skill provides capabilities to extract text from PDF files, fill PDF forms, and merge multiple PDF files into one. It is designed to assist in handling various PDF-related tasks efficiently.", result.Body);
+        Assert.True(isValid);
     }
 
-    [Fact]
-    public async Task ParseAsync_MIN_SKILL_Should_Return_SkillMessage()
+    [Theory]
+    [InlineData("data/missing_skill")]
+    [InlineData("data/bad_references")]
+    [InlineData("data/bad_scripts")]
+    public void ValidateDirectory_InvalidSkillDirectory_Throws(string relativePath)
     {
         // Arrange.
-        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        string skillPath = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "MIN_SKILL.md");
-        string skillContent = await File.ReadAllTextAsync(skillPath, cancellationToken);
-        SkillProvider skillProvider = new();
-
-        // Act.
-        SkillMessage result = skillProvider.Parse(skillContent);
-
-        // Assert.
-        Assert.NotNull(result);
-        Assert.IsType<SkillMessage>(result);
-
-        Assert.Equal("pdf-processing", result.Name);
-        Assert.Equal("Extract PDF text, fill forms, merge files. Use when handling PDFs.", result.Description);
-        Assert.Null(result.License);
-        Assert.Null(result.Metadata);
-        Assert.Null(result.Body);
-    }
-
-    [Fact]
-    public async Task ParseAsync_BAD_SKILL_Should_Throw_SkillParseException()
-    {
-        // Arrange.
-        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        string skillPath = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "BAD_SKILL.md");
-        string skillContent = await File.ReadAllTextAsync(skillPath, cancellationToken);
-        SkillProvider skillProvider = new();
+        string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
+        SkillProvider provider = new();
 
         // Act & Assert.
-        Assert.Throws<SkillParseException>(() => skillProvider.Parse(skillContent));
+        Assert.Throws<SkillDirectoryValidationException>(() => provider.ValidateDirectory(testDir));
+    }
+
+    [Fact]
+    public void Parse_SKILL_Should_Return_SkillMessage()
+    {
+        // Arrange.
+        string skillContent = ReadSkill("data/SKILL.md");
+        SkillProvider provider = new();
+
+        // Act.
+        SkillMessage result = provider.Parse(skillContent);
+
+        // Assert.
+        AssertSkillMessage(
+            result,
+            "pdf-processing",
+            "Extract PDF text, fill forms, merge files. Use when handling PDFs.",
+            "MIT",
+            new Dictionary<string, string>
+            {
+                ["author"] = "example-org",
+                ["version"] = "1.0",
+            },
+            "# PDF Processing Skill\nThis skill provides capabilities to extract text from PDF files, fill PDF forms, and merge multiple PDF files into one. It is designed to assist in handling various PDF-related tasks efficiently.");
+    }
+
+    [Fact]
+    public void Parse_MIN_SKILL_Should_Return_Partial_SkillMessage()
+    {
+        // Arrange.
+        string skillContent = ReadSkill("data/MIN_SKILL.md");
+        SkillProvider provider = new();
+
+        // Act.
+        SkillMessage result = provider.Parse(skillContent);
+
+        // Assert.
+        AssertSkillMessage(
+            result,
+            "pdf-processing",
+            "Extract PDF text, fill forms, merge files. Use when handling PDFs.",
+            license: null,
+            metadata: null,
+            body: null);
+    }
+
+    [Theory]
+    [InlineData("data/MISSING_NAME.md")]
+    [InlineData("data/MISSING_DESCRIPTION.md")]
+    public void Parse_MissingRequiredFields_Should_Throw(string relativePath)
+    {
+        // Arrange.
+        string skillContent = ReadSkill(relativePath);
+        SkillProvider provider = new();
+
+        // Act & Assert.
+        Assert.Throws<SkillParseException>(() => provider.Parse(skillContent));
+    }
+
+    [Theory]
+    [InlineData("data/MISSING_LICENSE.md")]
+    [InlineData("data/MISSING_METADATA.md")]
+    [InlineData("data/MISSING_BODY.md")]
+    public void Parse_MissingOptionalFields_Should_Return_Partial_SkillMessage(string relativePath)
+    {
+        // Arrange.
+        string skillContent = ReadSkill(relativePath);
+        SkillProvider provider = new();
+
+        // Act.
+        SkillMessage result = provider.Parse(skillContent);
+
+        // Assert.
+        Assert.Equal("pdf-processing", result.Name);
+        Assert.Equal("Extract PDF text, fill forms, merge files. Use when handling PDFs.", result.Description);
+
+        if (relativePath.Contains("MISSING_LICENSE"))
+        {
+            Assert.Null(result.License);
+            Assert.NotNull(result.Metadata);
+            Assert.Equal("example-org", result.Metadata!["author"]);
+            Assert.Equal("1.0", result.Metadata["version"]);
+            Assert.Equal("# PDF Processing Skill\nThis skill provides capabilities to extract text from PDF files, fill PDF forms, and merge multiple PDF files into one. It is designed to assist in handling various PDF-related tasks efficiently.", result.Body);
+        }
+        else if (relativePath.Contains("MISSING_METADATA"))
+        {
+            Assert.Null(result.Metadata);
+            Assert.Equal("# PDF Processing Skill\nThis skill provides capabilities to extract text from PDF files, fill PDF forms, and merge multiple PDF files into one. It is designed to assist in handling various PDF-related tasks efficiently.", result.Body);
+        }
+        else if (relativePath.Contains("MISSING_BODY"))
+        {
+            Assert.Equal("MIT", result.License);
+            Assert.NotNull(result.Metadata);
+            Assert.Equal("example-org", result.Metadata!["author"]);
+            Assert.Equal("1.0", result.Metadata["version"]);
+        }
+    }
+
+    private static string ReadSkill(string relativePath)
+    {
+        string skillPath = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
+        return File.ReadAllText(skillPath);
+    }
+
+    private static void AssertSkillMessage(
+        SkillMessage actual,
+        string name,
+        string description,
+        string? license,
+        Dictionary<string, string>? metadata,
+        string? body)
+    {
+        Assert.NotNull(actual);
+        Assert.Equal(name, actual.Name);
+        Assert.Equal(description, actual.Description);
+        Assert.Equal(license, actual.License);
+        Assert.Equal(body, actual.Body);
+
+        if (metadata is null)
+        {
+            Assert.Null(actual.Metadata);
+            return;
+        }
+
+        Assert.NotNull(actual.Metadata);
+        Assert.Equal(metadata.Count, actual.Metadata.Count);
+
+        foreach (string key in metadata.Keys)
+        {
+            Assert.True(actual.Metadata.ContainsKey(key));
+            Assert.Equal(metadata[key], actual.Metadata[key]);
+        }
     }
 }
