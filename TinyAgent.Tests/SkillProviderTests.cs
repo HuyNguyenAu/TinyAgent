@@ -1,4 +1,3 @@
-using AutoFixture;
 using TinyAgent.Core;
 using Xunit;
 
@@ -6,6 +5,21 @@ namespace TinyAgent.Tests;
 
 public class SkillProviderTests
 {
+    [Fact]
+    public void ValidateDirectory_ValidDirectory_Should_Return_True()
+    {
+        // Arrange.
+        string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "good_skill");
+
+        SkillProvider skillProvider = new();
+
+        // Act.
+        bool result = skillProvider.ValidateDirectory(testDir);
+
+        // Assert.
+        Assert.True(result);
+    }
+
     [Fact]
     public async Task ParseAsync_SKILL_Should_Return_SkillMessage()
     {
@@ -16,7 +30,7 @@ public class SkillProviderTests
         SkillProvider skillProvider = new();
 
         // Act.
-        SkillMessage result = await skillProvider.ParseAsync(skillContent, cancellationToken);
+        SkillMessage result = skillProvider.Parse(skillContent);
 
         // Assert.
         Assert.NotNull(result);
@@ -45,7 +59,7 @@ public class SkillProviderTests
         SkillProvider skillProvider = new();
 
         // Act.
-        SkillMessage result = await skillProvider.ParseAsync(skillContent, cancellationToken);
+        SkillMessage result = skillProvider.Parse(skillContent);
 
         // Assert.
         Assert.NotNull(result);
@@ -68,6 +82,6 @@ public class SkillProviderTests
         SkillProvider skillProvider = new();
 
         // Act & Assert.
-        await Assert.ThrowsAsync<SkillParseException>(() => skillProvider.ParseAsync(skillContent, cancellationToken));
+        Assert.Throws<SkillParseException>(() => skillProvider.Parse(skillContent));
     }
 }

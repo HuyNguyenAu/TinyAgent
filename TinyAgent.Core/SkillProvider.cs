@@ -21,29 +21,38 @@ public record SkillMessage(
 
 #region Exceptions
 
-public class SkillLoadException(string message, Exception? innerException = null) : Exception(message, innerException);
+public class SkillDirectoryValidationException(string message, Exception? innerException = null) : Exception(message, innerException);
 public class SkillParseException(string message, Exception? innerException = null) : Exception(message, innerException);
+public class SkillLoadException(string message, Exception? innerException = null) : Exception(message, innerException);
 
 #endregion
 
 public interface ISkillProvider
 {
-    // IEnumerable<SkillMessage> GetSkills();
-    Task<SkillMessage> ParseAsync(string content, CancellationToken cancellationToken);
+    bool ValidateDirectory(string path);
+    SkillMessage Parse(string content);
 }
 
 internal sealed partial class SkillProvider : ISkillProvider
 {
-    // public async IAsyncEnumerable<SkillMessage> GetSkills()
-    // {
-    //     // Load skills from SKILL.md in root directory.
-    //     var skillFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "SKILL.md");
+    public bool ValidateDirectory(string path)
+    {
+        foreach (string entry in Directory.EnumerateFileSystemEntries(path))
+        {
+            if (Directory.Exists(entry))
+            {
+                ValidateSubdirectory(entry);
+            }
+            else
+            {
+                ValidateRootFile(entry);
+            }
+        }
 
-    //     var skillMessage = await Parse(skillFilePath);
-    //     yield return skillMessage;
-    // }
+        return true;
+    }
 
-    public async Task<SkillMessage> ParseAsync(string content, CancellationToken cancellationToken)
+    public SkillMessage Parse(string content)
     {
         Match skillMatch = SkillRegex().Match(content);
         string frontmatter = skillMatch.Groups[1].Value.ReplaceLineEndings("\n").Trim();
@@ -98,4 +107,76 @@ internal sealed partial class SkillProvider : ISkillProvider
     // ([\s\S]*)    : Capture Group 2 (Body): Matches everything remaining in the string until the end.
     [GeneratedRegex(@"^---\s*([\s\S]*?)\s*---\s*([\s\S]*)", RegexOptions.Compiled)]
     private static partial Regex SkillRegex();
+
+    private static void ValidateSubdirectory(string path)
+    {
+        string folderName = Path.GetFileName(path);
+
+        if (folderName == "scripts")
+        {
+            if (HasDirectories(path) || !OnlyContainsFiles(path, ".md", true))
+            {
+                throw new SkillDirectoryValidationException($"The 'scripts' folder must only contain files without a .md extension. Invalid entry: {path}");
+            }
+
+            return;
+        }
+
+        if (folderName == "references")
+        {
+            if (HasDirectories(path) || !OnlyContainsFiles(path, ".md", false))
+            {
+                throw new SkillDirectoryValidationException($"The 'references' folder must only contain .md files. Invalid entry: {path}");
+            }
+
+            return;
+        }
+
+        if (folderName == "assets")
+        {
+            if (HasDirectories(path))
+            {
+                throw new SkillDirectoryValidationException($"The 'assets' folder must not contain subdirectories. Invalid entry: {path}");
+            }
+
+            return;
+        }
+
+        throw new SkillDirectoryValidationException($"Invalid directory in skill directory: {path}");
+    }
+
+    private static void ValidateRootFile(string path)
+    {
+        string fileName = Path.GetFileName(path);
+
+        if (!fileName.Equals("SKILL.md", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new SkillDirectoryValidationException($"The root of the skill directory must only contain the SKILL.md file. Invalid entry: {path}");
+        }
+    }
+
+    private static bool HasDirectories(string path)
+    {
+        return Directory.GetDirectories(path).Length > 0;
+    }
+
+    private static bool OnlyContainsFiles(string path, string extension, bool mustNotContainExtension)
+    {
+        foreach (string entry in Directory.GetFileSystemEntries(path))
+        {
+            if (File.GetAttributes(entry).HasFlag(FileAttributes.Directory))
+            {
+                return false;
+            }
+
+            bool matchesExtension = Path.GetExtension(entry).Equals(extension, StringComparison.OrdinalIgnoreCase);
+
+            if ((mustNotContainExtension && matchesExtension) || (!mustNotContainExtension && !matchesExtension))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 }
