@@ -37,7 +37,21 @@ internal sealed partial class SkillProvider : ISkillProvider
 {
     public bool ValidateDirectory(string path)
     {
-        foreach (string entry in Directory.EnumerateFileSystemEntries(path))
+        string[] entries = [.. Directory.EnumerateFileSystemEntries(path)];
+
+        if (entries.Length <= 0 || entries.Length > 4)
+        {
+            throw new SkillDirectoryValidationException("Skill directory must contain between 1 and 4 entries (SKILL.md and up to three subdirectories: scripts, references, assets).");
+        }
+
+        bool hasSkillMd = entries.Count(entry => Path.GetFileName(entry) == "SKILL.md") == 1;
+
+        if (!hasSkillMd)
+        {
+            throw new SkillDirectoryValidationException("Skill directory must contain exactly one SKILL.md file at the root.");
+        }
+
+        foreach (string entry in entries)
         {
             if (Directory.Exists(entry))
             {
@@ -149,7 +163,7 @@ internal sealed partial class SkillProvider : ISkillProvider
     {
         string fileName = Path.GetFileName(path);
 
-        if (!fileName.Equals("SKILL.md", StringComparison.OrdinalIgnoreCase))
+        if (fileName != "SKILL.md")
         {
             throw new SkillDirectoryValidationException($"The root of the skill directory must only contain the SKILL.md file. Invalid entry: {path}");
         }

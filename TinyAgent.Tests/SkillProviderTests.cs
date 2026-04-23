@@ -5,19 +5,33 @@ namespace TinyAgent.Tests;
 
 public class SkillProviderTests
 {
-    [Fact]
-    public void ValidateDirectory_ValidDirectory_Should_Return_True()
+    [Theory]
+    [InlineData("data/good_skill", true)]
+    [InlineData("data/missing_assets", true)]
+    [InlineData("data/missing_references", true)]
+    [InlineData("data/missing_scripts", true)]
+    [InlineData("data/missing_skill", false)]
+    [InlineData("data/bad_references", false)]
+    [InlineData("data/bad_scripts", false)]
+    public void ValidateDirectory_ValidDirectory(string relativePath, bool valid)
     {
         // Arrange.
-        string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "good_skill");
-
+        string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
         SkillProvider skillProvider = new();
 
-        // Act.
-        bool result = skillProvider.ValidateDirectory(testDir);
+        if (valid)
+        {
+            // Act.
+            bool result = skillProvider.ValidateDirectory(testDir);
 
-        // Assert.
-        Assert.True(result);
+            // Assert.
+            Assert.Equal(valid, result);
+        }
+        else
+        {
+            // Act & Assert.
+            Assert.Throws<SkillDirectoryValidationException>(() => skillProvider.ValidateDirectory(testDir));
+        }
     }
 
     [Fact]
