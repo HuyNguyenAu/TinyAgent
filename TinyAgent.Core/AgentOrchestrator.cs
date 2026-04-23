@@ -4,7 +4,7 @@ namespace TinyAgent.Core;
 
 #region Messages
 
-public sealed record EmptyMessage(): IMessage;
+public sealed record EmptyMessage() : IMessage;
 
 #endregion
 
@@ -19,12 +19,11 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger<AgentOr
     {
         IMessage previousMessage = new EmptyMessage();
 
-        while (!cancellationToken.IsCancellationRequested)
+        while (!cancellationToken.IsCancellationRequested && agent.CurrentState != State.Panic)
         {
             State currentState = agent.CurrentState;
-            IAsyncEnumerable<IMessage> messages = handler.HandleAsync(currentState, previousMessage, cancellationToken);
 
-            await foreach (IMessage message in messages.WithCancellation(cancellationToken))
+            await foreach (IMessage message in handler.HandleAsync(currentState, previousMessage, cancellationToken).WithCancellation(cancellationToken))
             {
                 if (logger.IsEnabled(LogLevel.Debug))
                 {
@@ -36,13 +35,7 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger<AgentOr
                 }
 
                 agent.Trigger(message);
-
                 previousMessage = message;
-            }
-
-            if (currentState == State.Panic)
-            {
-                break;
             }
         }
     }

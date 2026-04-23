@@ -10,32 +10,29 @@ class Program
     static void Main()
     {
         using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-
-        ILogger<Agent> agentLogger = loggerFactory.CreateLogger<Agent>();
-        ILogger<Handler> handlerLogger = loggerFactory.CreateLogger<Handler>();
-        ILogger<AgentOrchestrator> orchestratorLogger = loggerFactory.CreateLogger<AgentOrchestrator>();
-
         ChatClient client = new(
             "MODEL_NAME",
             new ApiKeyCredential("local-no-key-needed"),
-            new OpenAIClientOptions()
-            {
-                Endpoint = new Uri("http://127.0.0.1:8080/")
-            }
+            new OpenAIClientOptions { Endpoint = new Uri("http://127.0.0.1:8080/") }
         );
 
         HistoryConsumer historyConsumer = new();
         MessagePublisher messagePublisher = new();
-
         messagePublisher.Register(new ConsoleConsumer());
         messagePublisher.Register(historyConsumer);
 
-        InputProvider inputProvider = new();
-        OpenAIProvider openAIProvider = new(client, historyConsumer);
+        Handler handler = new(
+            new InputProvider(),
+            new OpenAIProvider(client, historyConsumer),
+            messagePublisher,
+            loggerFactory.CreateLogger<Handler>()
+        );
 
-        Handler handler = new(inputProvider, openAIProvider, messagePublisher, handlerLogger);
-        Agent agent = new(agentLogger);
-        AgentOrchestrator orchestrator = new(agent, handler, orchestratorLogger);
+        AgentOrchestrator orchestrator = new(
+            new Agent(loggerFactory.CreateLogger<Agent>()),
+            handler,
+            loggerFactory.CreateLogger<AgentOrchestrator>()
+        );
 
         using CancellationTokenSource cancellationTokenSource = new();
 

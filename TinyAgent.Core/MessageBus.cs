@@ -19,7 +19,6 @@ internal sealed class MessagePublisher : IPublisher
     public void Publish(IMessage message)
     {
         List<IConsumer> subscribers;
-
         lock (_consumers)
         {
             subscribers = [.. _consumers];

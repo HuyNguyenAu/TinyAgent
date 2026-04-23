@@ -23,51 +23,38 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
         {
             logger.LogDebug("Handling state: {State}", state);
         }
-
         return state switch
         {
             State.Idle => OnIdleAsync(cancellationToken),
             State.ParseInput => OnParseInputAsync(message, cancellationToken),
-            State.ExecuteCommand => OnExecuteCommandAsync(cancellationToken),
             State.Generate => OnGenerateAsync(message, cancellationToken),
-            State.InvokeExtension => OnInvokeExtensionAsync(cancellationToken),
-            State.HandleError => OnHandleErrorAsync(cancellationToken),
-            State.Panic => OnPanicAsync(cancellationToken),
-            State.Terminated => OnTerminatedAsync(cancellationToken),
-            _ => throw new InvalidOperationException($"Unhandled state: {state}")
+            _ => AsyncEnumerable.Empty<IMessage>()
         };
     }
 
     private async IAsyncEnumerable<IMessage> OnIdleAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        string userInput = await inputProvider.GetUserInputAsync(cancellationToken);
-
-        yield return new InputMessage(userInput);
+        yield return new InputMessage(await inputProvider.GetUserInputAsync(cancellationToken));
     }
 
     private async IAsyncEnumerable<IMessage> OnParseInputAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (message is not InputMessage inputReceivedMessage)
+        if (message is not InputMessage inputMessage)
         {
             throw new ArgumentException($"Expected message of type {nameof(InputMessage)} but received {message.GetType().Name}");
         }
 
-        if (inputProvider.TryParseCommand(inputReceivedMessage.Content, out string commandName))
+        if (inputProvider.TryParseCommand(inputMessage.Content, out string commandName))
         {
             yield return new CommandMessage(commandName, string.Empty);
+            yield break;
         }
-        else
-        {
-            PromptMessage promptMessage = new(inputReceivedMessage.Content);
-            
-            messagePublisher.Publish(promptMessage);
-            
-            yield return promptMessage;
-        }
-    }
 
-    private static IAsyncEnumerable<IMessage> OnExecuteCommandAsync(CancellationToken cancellationToken)
-        => AsyncEnumerable.Empty<IMessage>();
+        PromptMessage promptMessage = new(inputMessage.Content);
+        messagePublisher.Publish(promptMessage);
+
+        yield return promptMessage;
+    }
 
     private async IAsyncEnumerable<IMessage> OnGenerateAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -80,35 +67,26 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
         {
             switch (streamMessage)
             {
-                case TextChunkReceivedMessage textChunkReceivedMessage:
-                    messagePublisher.Publish(textChunkReceivedMessage);
+                case TextChunkReceivedMessage textChunk:
+                    messagePublisher.Publish(textChunk);
                     break;
-                case LengthLimitReachedMessage lengthLimitReachedMessage:
-                    messagePublisher.Publish(lengthLimitReachedMessage);
+                case LengthLimitReachedMessage lengthLimit:
+                    messagePublisher.Publish(lengthLimit);
                     yield return new GenerationCompletedMessage();
                     break;
-                case FinalOutputMessageReceived finalOutputMessageReceived:
-                    messagePublisher.Publish(finalOutputMessageReceived);
+                case FinalOutputMessageReceived finalOutput:
+                    messagePublisher.Publish(finalOutput);
                     yield return new GenerationCompletedMessage();
                     break;
-                case ToolCallReceivedMessage toolCallReceivedMessage:
-                    yield return new ToolCallMessage(toolCallReceivedMessage.ToolName, toolCallReceivedMessage.Arguments);
+                case ToolCallReceivedMessage toolCall:
+                    yield return new ToolCallMessage(toolCall.ToolName, toolCall.Arguments);
                     break;
                 default:
-                    throw new UnhandledStreamMessageException(streamMessage.GetType().Name, [nameof(TextChunkReceivedMessage), nameof(ToolCallReceivedMessage), nameof(LengthLimitReachedMessage), nameof(FinalOutputMessageReceived)]);
+                    throw new UnhandledStreamMessageException(
+                        streamMessage.GetType().Name,
+                        [nameof(TextChunkReceivedMessage), nameof(ToolCallReceivedMessage), nameof(LengthLimitReachedMessage), nameof(FinalOutputMessageReceived)]
+                    );
             }
         }
     }
-
-    private static IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(CancellationToken cancellationToken)
-        => AsyncEnumerable.Empty<IMessage>();
-
-    private static IAsyncEnumerable<IMessage> OnHandleErrorAsync(CancellationToken cancellationToken)
-        => AsyncEnumerable.Empty<IMessage>();
-
-    private static IAsyncEnumerable<IMessage> OnPanicAsync(CancellationToken cancellationToken)
-        => AsyncEnumerable.Empty<IMessage>();
-
-    private static IAsyncEnumerable<IMessage> OnTerminatedAsync(CancellationToken cancellationToken)
-        => AsyncEnumerable.Empty<IMessage>();
 }

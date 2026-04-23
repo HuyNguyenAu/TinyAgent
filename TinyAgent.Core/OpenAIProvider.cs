@@ -27,9 +27,7 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
     {
         IReadOnlyList<ChatMessage> chatMessages = BuildChatMessages(historyConsumer.GetHistory(), prompt);
 
-        AsyncCollectionResult<StreamingChatCompletionUpdate> updates =
-            client.CompleteChatStreamingAsync(chatMessages, cancellationToken: cancellationToken);
-
+        AsyncCollectionResult<StreamingChatCompletionUpdate> updates = client.CompleteChatStreamingAsync(chatMessages, cancellationToken: cancellationToken);
         Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls = [];
 
         await foreach (StreamingChatCompletionUpdate update in updates)
@@ -47,7 +45,6 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
             }
 
             bool isFinishReasonStopOrLength = update.FinishReason == ChatFinishReason.Length || update.FinishReason == ChatFinishReason.Stop;
-
             foreach (ChatMessageContentPart part in update.ContentUpdate)
             {
                 if (isFinishReasonStopOrLength && part == update.ContentUpdate.LastOrDefault())
@@ -62,11 +59,9 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
 
             if (update.FinishReason == ChatFinishReason.ToolCalls)
             {
-                foreach (int index in toolCalls.Keys)
+                foreach ((StringBuilder Name, StringBuilder Args) in toolCalls.Values)
                 {
-                    (StringBuilder name, StringBuilder args) = toolCalls[index];
-
-                    yield return new ToolCallReceivedMessage(name.ToString(), args.ToString());
+                    yield return new ToolCallReceivedMessage(Name.ToString(), Args.ToString());
                 }
             }
             else if (update.FinishReason == ChatFinishReason.Length)
@@ -86,7 +81,7 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
 
         foreach (HistoryEntry entry in history)
         {
-            ChatMessage? message = entry.Role switch
+            ChatMessage? chatMessage = entry.Role switch
             {
                 HistoryEntryRole.System => new SystemChatMessage(entry.Content),
                 HistoryEntryRole.Developer => new SystemChatMessage(entry.Content),
@@ -98,13 +93,13 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
                 _ => null
             };
 
-            if (message is not null)
+            if (chatMessage is not null)
             {
-                messages.Add(message);
+                messages.Add(chatMessage);
             }
         }
 
-        bool hasPromptInHistory = messages.LastOrDefault() is UserChatMessage lastUserMessage && string.Join("", lastUserMessage.Content.Select(part => part.Text)) == prompt;
+        bool hasPromptInHistory = messages.LastOrDefault() is UserChatMessage lastUserMessage && string.Concat(lastUserMessage.Content.Select(part => part.Text)) == prompt;
 
         if (!string.IsNullOrWhiteSpace(prompt) && !hasPromptInHistory)
         {
