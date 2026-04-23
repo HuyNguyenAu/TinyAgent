@@ -159,10 +159,11 @@ public class OpenAIProviderTests
                   .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
                   .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
-        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+            OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
 
         // Act.
-        await provider.StreamPromptAsync("what's next?", CancellationToken.None).ToListAsync();
+        await provider.StreamPromptAsync("what's next?", cancellationToken).ToListAsync(cancellationToken);
 
         // Assert.
         Assert.NotNull(capturedMessages);

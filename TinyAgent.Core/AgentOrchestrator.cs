@@ -19,9 +19,14 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger<AgentOr
     {
         IMessage previousMessage = new EmptyMessage();
 
-        while (!cancellationToken.IsCancellationRequested && agent.CurrentState != State.Panic)
+        while (!cancellationToken.IsCancellationRequested)
         {
             State currentState = agent.CurrentState;
+            
+            if (currentState == State.Terminated)
+            {
+                break;
+            }
 
             await foreach (IMessage message in handler.HandleAsync(currentState, previousMessage, cancellationToken).WithCancellation(cancellationToken))
             {

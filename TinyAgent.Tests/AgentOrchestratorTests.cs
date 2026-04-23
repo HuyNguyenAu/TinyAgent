@@ -24,40 +24,44 @@ public class AgentOrchestratorTests
             .Returns(AsyncEnumerable.Empty<IMessage>());
 
         Mock<IMessage> mockMessage = new();
-        CancellationTokenSource cancellationTokenSource = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
 
         // Act.
-        await mockHandler.Object.HandleAsync(state, mockMessage.Object, cancellationTokenSource.Token).ToArrayAsync();
+        await mockHandler.Object.HandleAsync(state, mockMessage.Object, cancellationToken).ToArrayAsync(cancellationToken);
 
         // Assert.
         mockHandler.Verify(handler => handler.HandleAsync(state, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task AgentOrchestrator_RunAsync_Should_Dispatch_State_And_Trigger_Message_Then_Exit_On_Panic()
+    public async Task AgentOrchestrator_RunAsync_Should_Dispatch_State_And_Trigger_Message_Then_Exit_On_Terminated()
     {
         // Arrange.
         Mock<IMessage> idleMessage = new();
         Mock<IMessage> panicMessage = new();
+        Mock<IMessage> terminatedMessage = new();
 
         Mock<IAgent> mockAgent = new();
         mockAgent.SetupSequence(agent => agent.CurrentState)
             .Returns(State.Idle)
-            .Returns(State.Panic);
+            .Returns(State.Panic)
+            .Returns(State.Terminated);
 
         Mock<IHandler> mockHandler = new();
         mockHandler.Setup(handler => handler.HandleAsync(State.Idle, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
             .Returns(new List<IMessage> { idleMessage.Object }.ToAsyncEnumerable());
         mockHandler.Setup(handler => handler.HandleAsync(State.Panic, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
             .Returns(new List<IMessage> { panicMessage.Object }.ToAsyncEnumerable());
+        mockHandler.Setup(handler => handler.HandleAsync(State.Terminated, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
+            .Returns(new List<IMessage> { terminatedMessage.Object }.ToAsyncEnumerable());
 
         Mock<ILogger<AgentOrchestrator>> loggerMock = new();
 
-        CancellationTokenSource cancellationTokenSource = new();
-        AgentOrchestrator orchestrator = new AgentOrchestrator(mockAgent.Object, mockHandler.Object, loggerMock.Object);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        AgentOrchestrator orchestrator = new(mockAgent.Object, mockHandler.Object, loggerMock.Object);
 
         // Act.
-        await orchestrator.RunAsync(cancellationTokenSource.Token);
+        await orchestrator.RunAsync(cancellationToken);
 
         // Assert.
         mockHandler.Verify(handler => handler.HandleAsync(State.Idle, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()), Times.Once);

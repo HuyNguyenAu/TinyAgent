@@ -17,11 +17,11 @@ public class InputProviderTests
 
         Console.SetIn(reader);
 
-        CancellationTokenSource cancellationTokenSource = new();
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         InputProvider inputProvider = new();
 
         // Act.
-        string result = await inputProvider.GetUserInputAsync(cancellationTokenSource.Token);
+        string result = await inputProvider.GetUserInputAsync(cancellationToken);
 
         // Assert.
         Assert.Equal(expectedInput, result);
@@ -56,5 +56,46 @@ public class InputProviderTests
         // Assert.
         Assert.False(result);
         Assert.Equal(string.Empty, parsedCommand);
+    }
+
+    [Theory]
+    [InlineData("/new", "new")]
+    [InlineData("/quit", "quit")]
+    [InlineData("/NEW", "new")]
+    [InlineData("/QuIt", "quit")]
+    [InlineData("/new  ", "new")]
+    [InlineData("/quit\t", "quit")]
+    public void TryParseCommand_Should_Return_True_For_Valid_Command(string value, string expectedCommand)
+    {
+        // Arrange.
+        InputProvider inputProvider = new();
+
+        // Act.
+        bool result = inputProvider.TryParseCommand(value, out string commandName);
+
+        // Assert.
+        Assert.True(result);
+        Assert.Equal(expectedCommand, commandName);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("new")]
+    [InlineData("quit")]
+    [InlineData("/unknown")]
+    [InlineData("/new command")]
+    [InlineData("/-new")]
+    public void TryParseCommand_Should_Return_False_For_Invalid_Command(string value)
+    {
+        // Arrange.
+        InputProvider inputProvider = new();
+
+        // Act.
+        bool result = inputProvider.TryParseCommand(value, out string commandName);
+
+        // Assert.
+        Assert.False(result);
+        Assert.Equal(string.Empty, commandName);
     }
 }
