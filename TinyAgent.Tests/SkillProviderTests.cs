@@ -5,8 +5,33 @@ namespace TinyAgent.Tests;
 
 public class SkillProviderTests
 {
+    [Fact]
+    public void DetectSkills_GoodSkills_ReturnsSkillMessages()
+    {
+        // Arrange.
+        string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "skills");
+        SkillProvider provider = new(testDir);
+
+        // Act.
+        SkillMessage[] skills = provider.DetectSkills();
+
+        // Assert.
+        Assert.Single(skills);
+        AssertSkillMessage(
+            skills[0],
+            "goodskill",
+            "Example of a well-formed skill file with all required and optional fields properly filled out.",
+            "MIT",
+            new Dictionary<string, string>
+            {
+                ["author"] = "example-org",
+                ["version"] = "1.0",
+            },
+            "# Good Skill\nThis is an example of a well-formed skill file that includes all required fields (name, description) and optional fields (license, compatibility, body, metadata). It serves as a reference for how to structure skill files correctly.");
+    }
+
     [Theory]
-    [InlineData("data/good_skill")]
+    [InlineData("data/skills/good_skill")]
     [InlineData("data/missing_assets")]
     [InlineData("data/missing_references")]
     [InlineData("data/missing_scripts")]
@@ -14,7 +39,7 @@ public class SkillProviderTests
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
-        SkillProvider provider = new();
+        SkillProvider provider = new(string.Empty);
 
         // Act.
         bool isValid = provider.ValidateDirectory(testDir);
@@ -31,7 +56,7 @@ public class SkillProviderTests
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
-        SkillProvider provider = new();
+        SkillProvider provider = new(string.Empty);
 
         // Act & Assert.
         Assert.Throws<SkillDirectoryValidationException>(() => provider.ValidateDirectory(testDir));
@@ -42,7 +67,7 @@ public class SkillProviderTests
     {
         // Arrange.
         string skillContent = ReadSkill("data/SKILL.md");
-        SkillProvider provider = new();
+        SkillProvider provider = new(string.Empty);
 
         // Act.
         SkillMessage result = provider.Parse(skillContent);
@@ -66,7 +91,7 @@ public class SkillProviderTests
     {
         // Arrange.
         string skillContent = ReadSkill("data/MIN_SKILL.md");
-        SkillProvider provider = new();
+        SkillProvider provider = new(string.Empty);
 
         // Act.
         SkillMessage result = provider.Parse(skillContent);
@@ -88,7 +113,7 @@ public class SkillProviderTests
     {
         // Arrange.
         string skillContent = ReadSkill(relativePath);
-        SkillProvider provider = new();
+        SkillProvider provider = new(string.Empty);
 
         // Act & Assert.
         Assert.Throws<SkillParseException>(() => provider.Parse(skillContent));
@@ -102,7 +127,7 @@ public class SkillProviderTests
     {
         // Arrange.
         string skillContent = ReadSkill(relativePath);
-        SkillProvider provider = new();
+        SkillProvider provider = new(string.Empty);
 
         // Act.
         SkillMessage result = provider.Parse(skillContent);

@@ -29,15 +29,43 @@ public class SkillLoadException(string message, Exception? innerException = null
 
 public interface ISkillProvider
 {
-    bool ValidateDirectory(string path);
+    SkillMessage[] DetectSkills();
+    bool ValidateDirectory(string skillPath);
     SkillMessage Parse(string content);
 }
 
-internal sealed partial class SkillProvider : ISkillProvider
+internal sealed partial class SkillProvider(string skillsPath) : ISkillProvider
 {
-    public bool ValidateDirectory(string path)
+    public SkillMessage[] DetectSkills()
     {
-        string[] entries = [.. Directory.EnumerateFileSystemEntries(path)];
+        string[] directories = Directory.GetDirectories(skillsPath);
+        List<SkillMessage> skills = [];
+
+        foreach (string directory in directories)
+        {
+            try
+            {
+                if (ValidateDirectory(directory))
+                {
+                    string skillMdPath = Path.Combine(directory, "SKILL.md");
+                    string skillContent = File.ReadAllText(skillMdPath);
+                    SkillMessage skillMessage = Parse(skillContent);
+                    
+                    skills.Add(skillMessage);
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new SkillLoadException($"Failed to load skill from directory '{directory}'.", ex);
+            }
+        }
+
+        return [.. skills];
+    }
+
+    public bool ValidateDirectory(string skillPath)
+    {
+        string[] entries = [.. Directory.EnumerateFileSystemEntries(skillPath)];
 
         if (entries.Length <= 0 || entries.Length > 4)
         {
@@ -122,15 +150,15 @@ internal sealed partial class SkillProvider : ISkillProvider
     [GeneratedRegex(@"^---\s*([\s\S]*?)\s*---\s*([\s\S]*)", RegexOptions.Compiled)]
     private static partial Regex SkillRegex();
 
-    private static void ValidateSubdirectory(string path)
+    private static void ValidateSubdirectory(string skillPath)
     {
-        string folderName = Path.GetFileName(path);
+        string folderName = Path.GetFileName(skillPath);
 
         if (folderName == "scripts")
         {
-            if (HasDirectories(path) || !OnlyContainsFiles(path, ".md", true))
+            if (HasDirectories(skillPath) || !OnlyContainsFiles(skillPath, ".md", true))
             {
-                throw new SkillDirectoryValidationException($"The 'scripts' folder must only contain files without a .md extension. Invalid entry: {path}");
+                throw new SkillDirectoryValidationException($"The 'scripts' folder must only contain files without a .md extension. Invalid entry: {skillPath}");
             }
 
             return;
@@ -138,9 +166,9 @@ internal sealed partial class SkillProvider : ISkillProvider
 
         if (folderName == "references")
         {
-            if (HasDirectories(path) || !OnlyContainsFiles(path, ".md", false))
+            if (HasDirectories(skillPath) || !OnlyContainsFiles(skillPath, ".md", false))
             {
-                throw new SkillDirectoryValidationException($"The 'references' folder must only contain .md files. Invalid entry: {path}");
+                throw new SkillDirectoryValidationException($"The 'references' folder must only contain .md files. Invalid entry: {skillPath}");
             }
 
             return;
@@ -148,35 +176,35 @@ internal sealed partial class SkillProvider : ISkillProvider
 
         if (folderName == "assets")
         {
-            if (HasDirectories(path))
+            if (HasDirectories(skillPath))
             {
-                throw new SkillDirectoryValidationException($"The 'assets' folder must not contain subdirectories. Invalid entry: {path}");
+                throw new SkillDirectoryValidationException($"The 'assets' folder must not contain subdirectories. Invalid entry: {skillPath}");
             }
 
             return;
         }
 
-        throw new SkillDirectoryValidationException($"Invalid directory in skill directory: {path}");
+        throw new SkillDirectoryValidationException($"Invalid directory in skill directory: {skillPath}");
     }
 
-    private static void ValidateRootFile(string path)
+    private static void ValidateRootFile(string skillPath)
     {
-        string fileName = Path.GetFileName(path);
+        string fileName = Path.GetFileName(skillPath);
 
         if (fileName != "SKILL.md")
         {
-            throw new SkillDirectoryValidationException($"The root of the skill directory must only contain the SKILL.md file. Invalid entry: {path}");
+            throw new SkillDirectoryValidationException($"The root of the skill directory must only contain the SKILL.md file. Invalid entry: {skillPath}");
         }
     }
 
-    private static bool HasDirectories(string path)
+    private static bool HasDirectories(string skillPath)
     {
-        return Directory.GetDirectories(path).Length > 0;
+        return Directory.GetDirectories(skillPath).Length > 0;
     }
 
-    private static bool OnlyContainsFiles(string path, string extension, bool mustNotContainExtension)
+    private static bool OnlyContainsFiles(string skillPath, string extension, bool mustNotContainExtension)
     {
-        foreach (string entry in Directory.GetFileSystemEntries(path))
+        foreach (string entry in Directory.GetFileSystemEntries(skillPath))
         {
             if (File.GetAttributes(entry).HasFlag(FileAttributes.Directory))
             {
