@@ -16,7 +16,7 @@ public class SkillProviderTests
         SkillMessage[] skills = provider.DetectSkills();
 
         // Assert.
-        Assert.Single(skills);
+        Assert.Equal(2 ,skills.Length);
         AssertSkillMessage(
             skills[0],
             "goodskill",
@@ -28,6 +28,13 @@ public class SkillProviderTests
                 ["version"] = "1.0",
             },
             "# Good Skill\nThis is an example of a well-formed skill file that includes all required fields (name, description) and optional fields (license, compatibility, body, metadata). It serves as a reference for how to structure skill files correctly.");
+        AssertSkillMessage(
+            skills[1],
+            "minskill",
+            "Example of a minimal skill file with only the required fields.",
+            license: null,
+            metadata: null,
+            body: null);
     }
 
     [Theory]
