@@ -252,7 +252,7 @@ public class HandlerTests
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-         Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<Handler>> loggerMock = new();
 
@@ -280,7 +280,7 @@ public class HandlerTests
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
-         Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<Handler>> loggerMock = new();
 
@@ -302,11 +302,16 @@ public class HandlerTests
     public async Task HandleAsync_When_InvokeExtensionState_SuccessfulProcess_Should_Return_ExtensionResultMessage()
     {
         // Arrange.
-        ExtensionCallMessage extensionCallMessage = new(FileName: "cmd.exe", Arguments: "/c echo hi");
+        string expectedResultContent = _fixture.Create<string>();
+        ExtensionCallMessage extensionCallMessage = new(_fixture.Create<string>(), _fixture.Create<string>());
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
-         Mock<ISkillService> skillServiceMock = new();
+
+        Mock<ISkillService> skillServiceMock = new();
+        skillServiceMock.Setup(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(expectedResultContent);
+
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<Handler>> loggerMock = new();
 
@@ -319,7 +324,7 @@ public class HandlerTests
         // Assert.
         Assert.Single(messages);
         Assert.IsType<ExtensionResultMessage>(messages[0]);
-        Assert.Equal("hi", ((ExtensionResultMessage)messages[0]).Content.Trim());
+        Assert.Equal(expectedResultContent, ((ExtensionResultMessage)messages[0]).Content);
 
         inputProviderMock.VerifyNoOtherCalls();
         openAIProviderMock.VerifyNoOtherCalls();
@@ -327,14 +332,19 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_When_InvokeExtensionState_NonZeroExitCode_Should_Return_ExtensionErrorMessage()
+    public async Task HandleAsync_When_InvokeExtensionState_FailedProcess_Should_Return_ExtensionErrorMessage()
     {
         // Arrange.
-        ExtensionCallMessage extensionCallMessage = new(FileName: "cmd.exe", Arguments: "/c echo error 1>&2 & exit 1");
+        string errorReason = _fixture.Create<string>();
+        ExtensionCallMessage extensionCallMessage = new(_fixture.Create<string>(), _fixture.Create<string>());
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
-         Mock<ISkillService> skillServiceMock = new();
+
+        Mock<ISkillService> skillServiceMock = new();
+        skillServiceMock.Setup(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new SkillExecutionException(errorReason));
+
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<Handler>> loggerMock = new();
 
@@ -347,37 +357,7 @@ public class HandlerTests
         // Assert.
         Assert.Single(messages);
         Assert.IsType<ExtensionErrorMessage>(messages[0]);
-        string reason = ((ExtensionErrorMessage)messages[0]).Reason;
-
-        Assert.Contains("error", reason, StringComparison.OrdinalIgnoreCase);
-
-        inputProviderMock.VerifyNoOtherCalls();
-        openAIProviderMock.VerifyNoOtherCalls();
-        messagePublisherMock.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task HandleAsync_When_InvokeExtensionState_ProcessStartFailure_Should_Return_ExtensionErrorMessage()
-    {
-        // Arrange.
-        ExtensionCallMessage extensionCallMessage = new(FileName: "this-command-does-not-exist.exe", Arguments: string.Empty);
-
-        Mock<IInputService> inputProviderMock = new();
-        Mock<IOpenAIProvider> openAIProviderMock = new();
-         Mock<ISkillService> skillServiceMock = new();
-        Mock<IPublisher> messagePublisherMock = new();
-        Mock<ILogger<Handler>> loggerMock = new();
-
-        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
-
-        // Act.
-        IMessage[] messages = await handler.HandleAsync(State.InvokeExtension, extensionCallMessage, cancellationToken).ToArrayAsync(cancellationToken);
-
-        // Assert.
-        Assert.Single(messages);
-        Assert.IsType<ExtensionErrorMessage>(messages[0]);
-        Assert.NotEmpty(((ExtensionErrorMessage)messages[0]).Reason);
+        Assert.Equal($"Error executing skill: {errorReason}", ((ExtensionErrorMessage)messages[0]).Reason);
 
         inputProviderMock.VerifyNoOtherCalls();
         openAIProviderMock.VerifyNoOtherCalls();

@@ -30,7 +30,7 @@ internal sealed class Handler(IInputService inputService, IOpenAIProvider openAI
             State.Idle => OnIdleAsync(cancellationToken),
             State.ParseInput => OnParseInputAsync(message, cancellationToken),
             State.Generate => OnGenerateAsync(message, cancellationToken),
-            // State.InvokeExtension => OnInvokeExtensionAsync(message, cancellationToken),
+            State.InvokeExtension => OnInvokeExtensionAsync(message, cancellationToken),
             _ => throw new UnhandledStateException(state)
         };
     }
@@ -93,13 +93,32 @@ internal sealed class Handler(IInputService inputService, IOpenAIProvider openAI
         }
     }
 
-    // private async IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
-    // {
-    //     if (message is not ExtensionCallMessage extensionCallMessage)
-    //     {
-    //         throw new ArgumentException($"Expected message of type {nameof(ExtensionCallMessage)} but received {message.GetType().Name}");
-    //     }
+    private async IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (message is not ExtensionCallMessage extensionCallMessage)
+        {
+            throw new ArgumentException($"Expected message of type {nameof(ExtensionCallMessage)} but received {message.GetType().Name}");
+        }
 
-       
-    // }
+        string result = string.Empty;
+        string? error = null;
+
+        try
+        {
+            result = await skillService.ExecuteSkillAsync(extensionCallMessage.FileName, extensionCallMessage.Arguments, cancellationToken);
+        }
+        catch (Exception e)
+        {
+            error = e.Message;
+        }
+
+        if (error is null)
+        {
+            yield return new ExtensionResultMessage(result);
+        }
+        else
+        {
+            yield return new ExtensionErrorMessage($"Error executing skill: {error}");
+        }
+    }
 }
