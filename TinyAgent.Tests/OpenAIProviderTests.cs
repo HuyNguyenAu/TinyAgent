@@ -90,7 +90,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task StreamPromptAsync_Should_Yield_TextChunks_And_FinalOutputMessage()
+    public async Task StreamPromptAsync_When_Receiving_TextChunks_Should_Yield_TextChunks_And_FinalOutputMessage()
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();
@@ -115,7 +115,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task StreamPromptAsync_Should_Yield_TextChunks_And_LengthLimitReachedMessage()
+    public async Task StreamPromptAsync_When_Receiving_Text_Chunks_With_LengthLimitReached_Should_Yield_TextChunks_And_LengthLimitReachedMessage()
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();
@@ -140,7 +140,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task StreamPromptAsync_Should_Send_History_As_ChatMessages()
+    public async Task StreamPromptAsync_When_History_Is_Provided_Should_Send_History_As_ChatMessages()
     {
         // Arrange.
         IReadOnlyList<HistoryEntry> history = [
@@ -177,7 +177,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task StreamPromptAsync_Should_Yield_ToolCallReceivedMessage()
+    public async Task StreamPromptAsync_When_Receiving_Tool_Calls_Should_Yield_ToolCallReceivedMessage()
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();
@@ -201,7 +201,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task StreamPromptAsync_EmptyContentUpdate_Should_Yield_FinalOutputMessage()
+    public async Task StreamPromptAsync_When_Empty_Content_Update_Is_Received_Should_Yield_FinalOutputMessage()
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();

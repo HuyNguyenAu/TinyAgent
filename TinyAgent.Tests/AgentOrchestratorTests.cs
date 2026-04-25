@@ -16,7 +16,7 @@ public class AgentOrchestratorTests
     [InlineData(State.HandleError)]
     [InlineData(State.Panic)]
     [InlineData(State.Terminated)]
-    public async Task HandleAsync_Should_Be_Called_For_Each_State(State state)
+    public async Task HandleAsync_When_State_Is_Dispatched_Should_Be_Called_For_Each_State(State state)
     {
         // Arrange.
         Mock<IHandler> mockHandler = new();
@@ -34,7 +34,7 @@ public class AgentOrchestratorTests
     }
 
     [Fact]
-    public async Task AgentOrchestrator_RunAsync_Should_Dispatch_State_And_Trigger_Message_Then_Exit_On_Terminated()
+    public async Task AgentOrchestrator_RunAsync_When_State_Is_Terminated_Should_Dispatch_State_And_Trigger_Message_Then_Exit()
     {
         // Arrange.
         Mock<IMessage> idleMessage = new();
@@ -72,7 +72,7 @@ public class AgentOrchestratorTests
     }
 
     [Fact]
-    public async Task AgentOrchestrator_RunAsync_Should_Stop_Execution_When_Cancellation_Is_Requested()
+    public async Task AgentOrchestrator_RunAsync_When_Cancellation_Is_Requested_Should_Stop_Execution()
     {
         // Arrange.
         Mock<IAgent> mockAgent = new();

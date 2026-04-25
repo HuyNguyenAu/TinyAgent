@@ -10,7 +10,7 @@ public class SkillServiceTests
     private readonly Fixture _fixture = new();
 
     [Fact]
-    public async Task ExecuteSkillAsync_ValidCommand_Should_ReturnOutput()
+    public async Task ExecuteSkillAsync_When_Command_Is_Valid_Should_Return_Output()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -28,7 +28,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public async Task ExecuteSkillAsync_NonZeroExitCode_Should_ThrowSkillExecutionException()
+    public async Task ExecuteSkillAsync_When_NonZeroExitCode_Should_ThrowSkillExecutionException()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -44,7 +44,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public async Task ExecuteSkillAsync_OperationCanceled_Should_ThrowSkillExecutionException()
+    public async Task ExecuteSkillAsync_When_OperationCanceled_Should_ThrowSkillExecutionException()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -60,7 +60,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public async Task ExecuteSkillAsync_ProcessKillException_Should_ThrowSkillExecutionException()
+    public async Task ExecuteSkillAsync_When_ProcessKillException_Should_ThrowSkillExecutionException()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -76,7 +76,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public async Task ExecuteSkillAsync_UnexpectedException_Should_ThrowSkillExecutionException()
+    public async Task ExecuteSkillAsync_When_UnexpectedException_Should_ThrowSkillExecutionException()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -92,7 +92,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public void DetectSkills_GoodSkills_Should_ReturnSkillMessages()
+    public void DetectSkills_When_Skills_Are_Valid_Should_Return_SkillMessages()
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "skills");
@@ -130,7 +130,7 @@ public class SkillServiceTests
     [InlineData("data/missing_assets")]
     [InlineData("data/missing_references")]
     [InlineData("data/missing_scripts")]
-    public void ValidateDirectory_ValidSkillDirectory_Should_ReturnTrue(string relativePath)
+    public void ValidateDirectory_When_Directory_Is_Valid_Should_Return_True(string relativePath)
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
@@ -149,7 +149,7 @@ public class SkillServiceTests
     [InlineData("data/missing_skill")]
     [InlineData("data/bad_references")]
     [InlineData("data/bad_scripts")]
-    public void ValidateDirectory_InvalidSkillDirectory_Should_Throw(string relativePath)
+    public void ValidateDirectory_When_Directory_Is_Invalid_Should_Throw(string relativePath)
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
@@ -162,7 +162,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public void Parse_SKILL_Should_Return_SkillMessage()
+    public void Parse_When_Skill_File_Is_Valid_Should_Return_SkillMessage()
     {
         // Arrange.
         string skillContent = ReadSkill("data/SKILL.md");
@@ -188,7 +188,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public void Parse_MIN_SKILL_Should_Return_Partial_SkillMessage()
+    public void Parse_When_Minimal_Skill_File_Is_Provided_Should_Return_Partial_SkillMessage()
     {
         // Arrange.
         string skillContent = ReadSkill("data/MIN_SKILL.md");
@@ -211,7 +211,7 @@ public class SkillServiceTests
     [Theory]
     [InlineData("data/MISSING_NAME.md")]
     [InlineData("data/MISSING_DESCRIPTION.md")]
-    public void Parse_MissingRequiredFields_Should_Throw(string relativePath)
+    public void Parse_When_Required_Fields_Are_Missing_Should_Throw(string relativePath)
     {
         // Arrange.
         string skillContent = ReadSkill(relativePath);
@@ -227,7 +227,7 @@ public class SkillServiceTests
     [InlineData("data/MISSING_LICENSE.md")]
     [InlineData("data/MISSING_METADATA.md")]
     [InlineData("data/MISSING_BODY.md")]
-    public void Parse_MissingOptionalFields_Should_Return_Partial_SkillMessage(string relativePath)
+    public void Parse_When_Optional_Fields_Are_Missing_Should_Return_Partial_SkillMessage(string relativePath)
     {
         // Arrange.
         string skillContent = ReadSkill(relativePath);

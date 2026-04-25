@@ -13,20 +13,21 @@ public class HandlerTests
     #region Idle State
 
     [Fact]
-    public async Task HandleAsync_IdleState_Should_Return_InputReceivedMessage()
+    public async Task HandleAsync_When_IdleState_Should_Return_InputReceivedMessage()
     {
         // Arrange.
         string expectedInput = _fixture.Create<string>();
 
-        Mock<IInputProvider> inputProviderMock = new();
+        Mock<IInputService> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.GetUserInputAsync(It.IsAny<CancellationToken>())).ReturnsAsync(expectedInput);
 
         Mock<IOpenAIProvider> openAIProviderMock = new();
-        Mock<ILogger<Handler>> loggerMock = new();
+        Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Idle, new EmptyMessage(), cancellationToken).ToArrayAsync(cancellationToken);
@@ -46,7 +47,7 @@ public class HandlerTests
     #region ParseInput State
 
     [Fact]
-    public async Task HandleAsync_ParseInputState_IsCommand_Should_Return_CommandMessage()
+    public async Task HandleAsync_When_ParseInputState_IsCommand_Should_Return_CommandMessage()
     {
         // Arrange.
         string expectedCommand = Command.New;
@@ -54,14 +55,15 @@ public class HandlerTests
 
         Mock<IOpenAIProvider> openAIProviderMock = new();
 
-        Mock<IInputProvider> inputProviderMock = new();
+        Mock<IInputService> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.TryParseCommand(It.IsAny<string>(), out expectedCommand)).Returns(true);
 
-        Mock<ILogger<Handler>> loggerMock = new();
+        Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.ParseInput, inputReceivedMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -83,20 +85,21 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ParseInputState_NotCommand_Should_Return_PromptReceivedMessage()
+    public async Task HandleAsync_When_ParseInputState_NotCommand_Should_Return_PromptReceivedMessage()
     {
         // Arrange.
         Mock<IOpenAIProvider> openAIProviderMock = new();
 
-        Mock<IInputProvider> inputProviderMock = new();
+        Mock<IInputService> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.TryParseCommand(It.IsAny<string>(), out It.Ref<string>.IsAny)).Returns(false);
 
-        Mock<ILogger<Handler>> loggerMock = new();
+        Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
 
         InputMessage inputReceivedMessage = new(Content: _fixture.Create<string>());
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.ParseInput, inputReceivedMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -113,20 +116,21 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_ParseInputState_NotInputReceivedMessage_Should_Throw_ArgumentException()
+    public async Task HandleAsync_When_ParseInputState_NotInputReceivedMessage_Should_Throw_ArgumentException()
     {
         // Arrange.
         Mock<IOpenAIProvider> openAIProviderMock = new();
 
-        Mock<IInputProvider> inputProviderMock = new();
+        Mock<IInputService> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.TryParseCommand(It.IsAny<string>(), out It.Ref<string>.IsAny)).Returns(true);
 
-        Mock<ILogger<Handler>> loggerMock = new();
+        Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
 
         EmptyMessage emptyMessage = new();
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
 
         // Act & Assert.
         await Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(State.ParseInput, emptyMessage, cancellationToken).ToArrayAsync(cancellationToken));
@@ -141,22 +145,24 @@ public class HandlerTests
     #region Generate State
 
     [Fact]
-    public async Task HandleAsync_GenerateState_TextChunkReceivedMessage_Should_Return_Messages()
+    public async Task HandleAsync_When_GenerateState_TextChunkReceivedMessage_Should_Return_Messages()
     {
         // Arrange.
-        IMessage[] expectedMessages = [.. _fixture.CreateMany<TextChunkReceivedMessage>()];
         PromptMessage promptMessage = new(Content: _fixture.Create<string>());
+        IMessage[] expectedMessages = [.. _fixture.CreateMany<TextChunkReceivedMessage>()];
+
+        Mock<IInputService> inputProviderMock = new();
 
         Mock<IOpenAIProvider> openAIProviderMock = new();
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-        Mock<IInputProvider> inputProviderMock = new();
-        Mock<ILogger<Handler>> loggerMock = new();
+        Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -170,29 +176,31 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_GenerateState_ToolCallReceivedMessage_Should_Return_ExtensionCallMessage()
+    public async Task HandleAsync_When_GenerateState_ToolCallReceivedMessage_Should_Return_ExtensionCallMessage()
     {
         // Arrange.
         IMessage[] expectedMessages = [_fixture.Create<ToolCallReceivedMessage>()];
         PromptMessage promptMessage = new(Content: _fixture.Create<string>());
 
+        Mock<IInputService> inputProviderMock = new();
+
         Mock<IOpenAIProvider> openAIProviderMock = new();
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-        Mock<IInputProvider> inputProviderMock = new();
+        Mock<ISkillService> skillServiceMock = new();
         Mock<ILogger<Handler>> loggerMock = new();
         Mock<IPublisher> messagePublisherMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken);
 
         // Assert.
         Assert.Single(messages);
-        Assert.IsType<ToolCallMessage>(messages[0]);
+        Assert.IsType<ExtensionCallMessage>(messages[0]);
 
         openAIProviderMock.Verify(provider => provider.StreamPromptAsync(promptMessage.Content, It.IsAny<CancellationToken>()), Times.Once);
         inputProviderMock.VerifyNoOtherCalls();
@@ -200,22 +208,24 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_GenerateState_LengthLimitReachedMessage_Should_Return_GenerationCompletedMessage()
+    public async Task HandleAsync_When_GenerateState_LengthLimitReachedMessage_Should_Return_GenerationCompletedMessage()
     {
         // Arrange.
         IMessage[] expectedMessages = [_fixture.Create<LengthLimitReachedMessage>()];
         PromptMessage promptMessage = new(Content: _fixture.Create<string>());
 
+        Mock<IInputService> inputProviderMock = new();
+
         Mock<IOpenAIProvider> openAIProviderMock = new();
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-        Mock<IInputProvider> inputProviderMock = new();
-        Mock<ILogger<Handler>> loggerMock = new();
+        Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -230,22 +240,24 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_GenerateState_FinalOutputMessageReceived_Should_Publish_And_Return_GenerationCompletedMessage()
+    public async Task HandleAsync_When_GenerateState_FinalOutputMessageReceived_Should_Publish_And_Return_GenerationCompletedMessage()
     {
         // Arrange.
         IMessage[] expectedMessages = [_fixture.Create<FinalOutputMessageReceived>()];
         PromptMessage promptMessage = new(Content: _fixture.Create<string>());
 
+        Mock<IInputService> inputProviderMock = new();
+
         Mock<IOpenAIProvider> openAIProviderMock = new();
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-        Mock<IInputProvider> inputProviderMock = new();
-        Mock<ILogger<Handler>> loggerMock = new();
+         Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -261,23 +273,114 @@ public class HandlerTests
     }
 
     [Fact]
-    public async Task HandleAsync_GenerateState_NotPromptReceivedMessage_Should_Throw_ArgumentException()
+    public async Task HandleAsync_When_GenerateState_NotPromptReceivedMessage_Should_Throw_ArgumentException()
     {
         // Arrange.
         EmptyMessage emptyMessage = new();
 
+        Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
-        Mock<IInputProvider> inputProviderMock = new();
-        Mock<ILogger<Handler>> loggerMock = new();
+         Mock<ISkillService> skillServiceMock = new();
         Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
 
         // Act & Assert.
         await Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(State.Generate, emptyMessage, cancellationToken).ToArrayAsync(cancellationToken));
         openAIProviderMock.VerifyNoOtherCalls();
         inputProviderMock.VerifyNoOtherCalls();
+        messagePublisherMock.VerifyNoOtherCalls();
+    }
+
+    #endregion
+
+    #region InvokeExtension State
+
+    [Fact]
+    public async Task HandleAsync_When_InvokeExtensionState_SuccessfulProcess_Should_Return_ExtensionResultMessage()
+    {
+        // Arrange.
+        ExtensionCallMessage extensionCallMessage = new(FileName: "cmd.exe", Arguments: "/c echo hi");
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+         Mock<ISkillService> skillServiceMock = new();
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] messages = await handler.HandleAsync(State.InvokeExtension, extensionCallMessage, cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        Assert.Single(messages);
+        Assert.IsType<ExtensionResultMessage>(messages[0]);
+        Assert.Equal("hi", ((ExtensionResultMessage)messages[0]).Content.Trim());
+
+        inputProviderMock.VerifyNoOtherCalls();
+        openAIProviderMock.VerifyNoOtherCalls();
+        messagePublisherMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task HandleAsync_When_InvokeExtensionState_NonZeroExitCode_Should_Return_ExtensionErrorMessage()
+    {
+        // Arrange.
+        ExtensionCallMessage extensionCallMessage = new(FileName: "cmd.exe", Arguments: "/c echo error 1>&2 & exit 1");
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+         Mock<ISkillService> skillServiceMock = new();
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] messages = await handler.HandleAsync(State.InvokeExtension, extensionCallMessage, cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        Assert.Single(messages);
+        Assert.IsType<ExtensionErrorMessage>(messages[0]);
+        string reason = ((ExtensionErrorMessage)messages[0]).Reason;
+
+        Assert.Contains("error", reason, StringComparison.OrdinalIgnoreCase);
+
+        inputProviderMock.VerifyNoOtherCalls();
+        openAIProviderMock.VerifyNoOtherCalls();
+        messagePublisherMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task HandleAsync_When_InvokeExtensionState_ProcessStartFailure_Should_Return_ExtensionErrorMessage()
+    {
+        // Arrange.
+        ExtensionCallMessage extensionCallMessage = new(FileName: "this-command-does-not-exist.exe", Arguments: string.Empty);
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+         Mock<ISkillService> skillServiceMock = new();
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<Handler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        Handler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] messages = await handler.HandleAsync(State.InvokeExtension, extensionCallMessage, cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        Assert.Single(messages);
+        Assert.IsType<ExtensionErrorMessage>(messages[0]);
+        Assert.NotEmpty(((ExtensionErrorMessage)messages[0]).Reason);
+
+        inputProviderMock.VerifyNoOtherCalls();
+        openAIProviderMock.VerifyNoOtherCalls();
         messagePublisherMock.VerifyNoOtherCalls();
     }
 

@@ -58,7 +58,7 @@ public class AgentTests
     #endregion
 
     [Fact]
-    public void Trigger_Should_Transition_From_Idle_State()
+    public void Trigger_When_From_Idle_State_With_InputMessage_Should_Transition_To_ParseInput()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -81,7 +81,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Trigger_Should_Transition_From_ParseInput_State()
+    public void Trigger_When_From_ParseInput_State_Should_Transition_To_Generate_On_PromptMessage_Or_To_ExecuteCommand_On_CommandMessage()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -111,7 +111,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Trigger_Should_Transition_From_ExecuteCommand_State()
+    public void Trigger_When_From_ExecuteCommand_State_Should_Transition_To_Idle_On_CommandCompleted_Or_To_Panic_On_SystemException()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -141,7 +141,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Trigger_Should_Transition_From_Generate_State()
+    public void Trigger_When_From_Generate_State_Should_Transition_To_InvokeExtension_On_ToolCall_Or_To_Idle_On_GenerationCompleted()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -171,7 +171,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Trigger_Should_Transition_From_InvokeExtension_State()
+    public void Trigger_When_From_InvokeExtension_State_Should_Transition_To_Generate_On_ExtensionResult()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -195,7 +195,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Trigger_Should_Transition_From_HandleError_State()
+    public void Trigger_When_From_HandleError_State_Should_Transition_To_Generate_On_Retry_Or_To_Idle_On_Abort()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -225,7 +225,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Trigger_Should_Transition_From_Panic_State()
+    public void Trigger_When_From_Panic_State_Should_Transition_To_Idle_On_Reboot_Or_To_Terminated_On_Shutdown()
     {
         foreach (IMessage message in MessageFixtures())
         {
@@ -255,7 +255,7 @@ public class AgentTests
     }
 
     [Fact]
-    public void Trigger_Should_Transition_From_Terminated_State()
+    public void Trigger_When_From_Terminated_State_Should_Remain_Terminated()
     {
         foreach (IMessage message in MessageFixtures())
         {

@@ -16,7 +16,7 @@ public class MessageBusTests
     }
 
     [Fact]
-    public void Publish_Should_InvokeSubscriberWithPublishedMessage()
+    public void Publish_When_Subscriber_Is_Registered_Should_InvokeSubscriberWithPublishedMessage()
     {
         // Arrange.
         IMessage message = new TextChunkReceivedMessage("hello");
@@ -35,7 +35,7 @@ public class MessageBusTests
     }
 
     [Fact]
-    public void Publish_Should_InvokeAllSubscribedConsumers()
+    public void Publish_When_Multiple_Consumers_Are_Registered_Should_InvokeAllSubscribedConsumers()
     {
         // Arrange.
         IMessage message = new LengthLimitReachedMessage("limit reached");

@@ -9,7 +9,7 @@ public class HistoryConsumerTests
     private readonly Fixture _fixture = new();
     
     [Fact]
-    public void OnEvent_PromptMessage_AddsUserHistoryEntry()
+    public void OnMessage_When_Prompt_Message_Is_Received_Should_Add_UserHistoryEntry()
     {
         // Arrange.
         string promptContent = _fixture.Create<string>();
@@ -31,7 +31,7 @@ public class HistoryConsumerTests
     }
 
     [Fact]
-    public void OnEvent_TextChunksAndFinalOutput_CombinesAssistantHistoryEntry()
+    public void OnMessage_When_Text_Chunks_And_Final_Output_Are_Received_Should_Combine_AssistantHistoryEntry()
     {
         // Arrange.
         string first = _fixture.Create<string>();
@@ -57,7 +57,7 @@ public class HistoryConsumerTests
     }
 
     [Fact]
-    public void OnEvent_ToolCallAndToolResultAndToolError_AddsToolRequestAndToolResultAndToolErrorEntries()
+    public void OnMessage_When_Tool_Call_And_Result_And_Error_Are_Received_Should_Add_ToolRequest_ToolResult_And_ToolErrorEntries()
     {
          // Arrange.
         string toolName = _fixture.Create<string>();
@@ -95,7 +95,7 @@ public class HistoryConsumerTests
     }
 
     [Fact]
-    public void OnEvent_NonCapturedMessage_DoesNotAffectHistory()
+    public void OnMessage_When_Non_Captured_Message_Is_Received_Should_NotAffect_History()
     {
         // Arrange.
         HistoryConsumer historyConsumer = new();

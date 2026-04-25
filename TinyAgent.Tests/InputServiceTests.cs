@@ -9,7 +9,7 @@ public class InputServiceTests
     private readonly Fixture _fixture = new();
 
     [Fact]
-    public async Task GetUserInputAsync_Should_Return_String()
+    public async Task GetUserInputAsync_When_Called_Should_Return_String()
     {
         // Arrange.
         string expectedInput = _fixture.Create<string>();
@@ -28,7 +28,7 @@ public class InputServiceTests
     }
 
     [Fact]
-    public void TryParseCommand_Should_Return_True_For_Valid_Commands()
+    public void TryParseCommand_When_Command_Is_Valid_Should_Return_True()
     {
         // Arrange.
         InputService inputService = new();
@@ -45,7 +45,7 @@ public class InputServiceTests
     }
 
     [Fact]
-    public void TryParseCommand_Should_Return_False_For_Invalid_Commands()
+    public void TryParseCommand_When_Command_Is_Invalid_Should_Return_False()
     {
         // Arrange.
         InputService inputService = new();
@@ -65,7 +65,7 @@ public class InputServiceTests
     [InlineData("/QuIt", "quit")]
     [InlineData("/new  ", "new")]
     [InlineData("/quit\t", "quit")]
-    public void TryParseCommand_Should_Return_True_For_Valid_Command(string value, string expectedCommand)
+    public void TryParseCommand_When_Command_Is_Valid_Should_Return_True_For_Valid_Command(string value, string expectedCommand)
     {
         // Arrange.
         InputService inputService = new();
@@ -86,7 +86,7 @@ public class InputServiceTests
     [InlineData("/unknown")]
     [InlineData("/new command")]
     [InlineData("/-new")]
-    public void TryParseCommand_Should_Return_False_For_Invalid_Command(string value)
+    public void TryParseCommand_When_Command_Is_Invalid_Should_Return_False_For_Invalid_Command(string value)
     {
         // Arrange.
         InputService inputService = new();
