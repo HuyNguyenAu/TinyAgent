@@ -7,6 +7,7 @@ namespace TinyAgent.Core;
 
 public sealed class UnhandledStreamMessageException(string type, IReadOnlyList<string> expectedTypes)
     : Exception($"Expected stream message of type {string.Join(" or ", expectedTypes)} but received {type}.");
+public sealed class UnhandledStateException(State state) : Exception($"No handler implemented for state {state}.");
 
 #endregion
 
@@ -15,7 +16,7 @@ public interface IHandler
     IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken);
 }
 
-internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider openAIProvider, IPublisher messagePublisher, ILogger<Handler> logger) : IHandler
+internal sealed class Handler(IInputService inputService, IOpenAIProvider openAIProvider, ISkillService skillService, IPublisher messagePublisher, ILogger<Handler> logger) : IHandler
 {
     public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken)
     {
@@ -23,18 +24,20 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
         {
             logger.LogDebug("Handling state: {State}", state);
         }
+
         return state switch
         {
             State.Idle => OnIdleAsync(cancellationToken),
             State.ParseInput => OnParseInputAsync(message, cancellationToken),
             State.Generate => OnGenerateAsync(message, cancellationToken),
-            _ => AsyncEnumerable.Empty<IMessage>()
+            // State.InvokeExtension => OnInvokeExtensionAsync(message, cancellationToken),
+            _ => throw new UnhandledStateException(state)
         };
     }
 
     private async IAsyncEnumerable<IMessage> OnIdleAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        yield return new InputMessage(await inputProvider.GetUserInputAsync(cancellationToken));
+        yield return new InputMessage(await inputService.GetUserInputAsync(cancellationToken));
     }
 
     private async IAsyncEnumerable<IMessage> OnParseInputAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -44,7 +47,7 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
             throw new ArgumentException($"Expected message of type {nameof(InputMessage)} but received {message.GetType().Name}");
         }
 
-        if (inputProvider.TryParseCommand(inputMessage.Content, out string commandName))
+        if (inputService.TryParseCommand(inputMessage.Content, out string commandName))
         {
             yield return new CommandMessage(commandName, string.Empty);
             yield break;
@@ -79,7 +82,7 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
                     yield return new GenerationCompletedMessage();
                     break;
                 case ToolCallReceivedMessage toolCall:
-                    yield return new ToolCallMessage(toolCall.ToolName, toolCall.Arguments);
+                    yield return new ExtensionCallMessage(toolCall.ToolName, toolCall.Arguments);
                     break;
                 default:
                     throw new UnhandledStreamMessageException(
@@ -89,4 +92,14 @@ internal sealed class Handler(IInputProvider inputProvider, IOpenAIProvider open
             }
         }
     }
+
+    // private async IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
+    // {
+    //     if (message is not ExtensionCallMessage extensionCallMessage)
+    //     {
+    //         throw new ArgumentException($"Expected message of type {nameof(ExtensionCallMessage)} but received {message.GetType().Name}");
+    //     }
+
+       
+    // }
 }

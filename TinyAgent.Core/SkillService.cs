@@ -24,18 +24,48 @@ public record SkillMessage(
 public class SkillDirectoryValidationException(string message, Exception? innerException = null) : Exception(message, innerException);
 public class SkillParseException(string message, Exception? innerException = null) : Exception(message, innerException);
 public class SkillLoadException(string message, Exception? innerException = null) : Exception(message, innerException);
+public class SkillExecutionException(string message, Exception? innerException = null) : Exception(message, innerException);
 
 #endregion
 
-public interface ISkillProvider
+public interface ISkillService
 {
+    Task<string> ExecuteSkillAsync(string fileName, string arguments, CancellationToken cancellationToken);
     SkillMessage[] DetectSkills();
     bool ValidateDirectory(string skillPath);
     SkillMessage Parse(string content);
 }
 
-internal sealed partial class SkillProvider(string skillsPath) : ISkillProvider
+internal sealed partial class SkillService(string skillsPath, IProcessRunner processRunner) : ISkillService
 {
+    public async Task<string> ExecuteSkillAsync(string fileName, string arguments, CancellationToken cancellationToken)
+    {
+        ProcessResult result;
+        try
+        {
+            result = await processRunner.RunAsync(fileName, arguments, cancellationToken);
+        }
+        catch (OperationCanceledException e)
+        {
+            throw new SkillExecutionException("Skill execution was canceled.", e);
+        }
+        catch (ProcessKillException e)
+        {
+            throw new SkillExecutionException("Skill execution was canceled, but failed to kill the process.", e);
+        }
+        catch (Exception e)
+        {
+            throw new SkillExecutionException("An unexpected error occurred during skill execution.", e);
+        }
+
+        if (result.ExitCode != 0)
+        {
+            throw new SkillExecutionException($"Skill execution failed with exit code {result.ExitCode}. Error: {result.Error}");
+        }
+
+        return result.Output;
+    }
+
     public SkillMessage[] DetectSkills()
     {
         string[] directories = Directory.GetDirectories(skillsPath);
@@ -50,13 +80,13 @@ internal sealed partial class SkillProvider(string skillsPath) : ISkillProvider
                     string skillMdPath = Path.Combine(directory, "SKILL.md");
                     string skillContent = File.ReadAllText(skillMdPath);
                     SkillMessage skillMessage = Parse(skillContent);
-                    
+
                     skills.Add(skillMessage);
                 }
             }
-            catch (Exception ex)
+            catch (Exception e)
             {
-                throw new SkillLoadException($"Failed to load skill from directory '{directory}'.", ex);
+                throw new SkillLoadException($"Failed to load skill from directory '{directory}'.", e);
             }
         }
 

@@ -4,7 +4,7 @@ using Xunit;
 
 namespace TinyAgent.Tests;
 
-public class InputProviderTests
+public class InputServiceTests
 {
     private readonly Fixture _fixture = new();
 
@@ -18,10 +18,10 @@ public class InputProviderTests
         Console.SetIn(reader);
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        InputProvider inputProvider = new();
+        InputService inputService = new();
 
         // Act.
-        string result = await inputProvider.GetUserInputAsync(cancellationToken);
+        string result = await inputService.GetUserInputAsync(cancellationToken);
 
         // Assert.
         Assert.Equal(expectedInput, result);
@@ -31,13 +31,13 @@ public class InputProviderTests
     public void TryParseCommand_Should_Return_True_For_Valid_Commands()
     {
         // Arrange.
-        InputProvider inputProvider = new();
+        InputService inputService = new();
 
         // Act & Assert.
         foreach (string command in new[] { Command.New, Command.Quit })
         {
             string commandValue = $"/{command}";
-            bool result = inputProvider.TryParseCommand(commandValue, out string parsedCommand);
+            bool result = inputService.TryParseCommand(commandValue, out string parsedCommand);
 
             Assert.True(result);
             Assert.Equal(command, parsedCommand);
@@ -48,10 +48,10 @@ public class InputProviderTests
     public void TryParseCommand_Should_Return_False_For_Invalid_Commands()
     {
         // Arrange.
-        InputProvider inputProvider = new();
+        InputService inputService = new();
 
         // Act.
-        bool result = inputProvider.TryParseCommand($"/{_fixture.Create<string>()}", out string parsedCommand);
+        bool result = inputService.TryParseCommand($"/{_fixture.Create<string>()}", out string parsedCommand);
 
         // Assert.
         Assert.False(result);
@@ -68,10 +68,10 @@ public class InputProviderTests
     public void TryParseCommand_Should_Return_True_For_Valid_Command(string value, string expectedCommand)
     {
         // Arrange.
-        InputProvider inputProvider = new();
+        InputService inputService = new();
 
         // Act.
-        bool result = inputProvider.TryParseCommand(value, out string commandName);
+        bool result = inputService.TryParseCommand(value, out string commandName);
 
         // Assert.
         Assert.True(result);
@@ -89,10 +89,10 @@ public class InputProviderTests
     public void TryParseCommand_Should_Return_False_For_Invalid_Command(string value)
     {
         // Arrange.
-        InputProvider inputProvider = new();
+        InputService inputService = new();
 
         // Act.
-        bool result = inputProvider.TryParseCommand(value, out string commandName);
+        bool result = inputService.TryParseCommand(value, out string commandName);
 
         // Assert.
         Assert.False(result);

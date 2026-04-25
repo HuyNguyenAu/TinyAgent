@@ -150,13 +150,13 @@ internal sealed class HistoryConsumer : IHistoryConsumer
                         toolCallReceivedMessage.Arguments
                     ));
                     break;
-                case ToolResultMessage toolResultMessage:
+                case ExtensionResultMessage toolResultMessage:
                     _entries.Add(new HistoryEntry(
                         HistoryEntryRole.ToolResult,
                         toolResultMessage.Content
                     ));
                     break;
-                case ToolErrorMessage toolErrorMessage:
+                case ExtensionErrorMessage toolErrorMessage:
                     _entries.Add(new HistoryEntry(
                         HistoryEntryRole.ToolError,
                         toolErrorMessage.Reason

@@ -1,22 +1,110 @@
+using AutoFixture;
+using Moq;
 using TinyAgent.Core;
 using Xunit;
 
 namespace TinyAgent.Tests;
 
-public class SkillProviderTests
+public class SkillServiceTests
 {
+    private readonly Fixture _fixture = new();
+
+    [Fact]
+    public async Task ExecuteSkillAsync_ValidCommand_ReturnsOutput()
+    {
+        // Arrange.
+        Mock<IProcessRunner> mockProcessRunner = new();
+        mockProcessRunner.Setup(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessResult(0, "Success Output", ""));
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
+
+        // Act.
+        string result = await skillService.ExecuteSkillAsync(_fixture.Create<string>(), _fixture.Create<string>(), cancellationToken);
+
+        // Assert.
+        Assert.Equal("Success Output", result);
+    }
+
+    [Fact]
+    public async Task ExecuteSkillAsync_NonZeroExitCode_ThrowsSkillExecutionException()
+    {
+        // Arrange.
+        Mock<IProcessRunner> mockProcessRunner = new();
+        mockProcessRunner.Setup(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessResult(1, "", "Error Output"));
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
+
+        // Act & Assert.
+        SkillExecutionException exception = await Assert.ThrowsAsync<SkillExecutionException>(() => skillService.ExecuteSkillAsync(_fixture.Create<string>(), _fixture.Create<string>(), cancellationToken));
+        Assert.Equal($"Skill execution failed with exit code 1. Error: Error Output", exception.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteSkillAsync_OperationCanceled_ThrowsSkillExecutionException()
+    {
+        // Arrange.
+        Mock<IProcessRunner> mockProcessRunner = new();
+        mockProcessRunner.Setup(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
+
+        // Act & Assert.
+        SkillExecutionException exception = await Assert.ThrowsAsync<SkillExecutionException>(() => skillService.ExecuteSkillAsync(_fixture.Create<string>(), _fixture.Create<string>(), cancellationToken));
+        Assert.Equal("Skill execution was canceled.", exception.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteSkillAsync_ProcessKillException_ThrowsSkillExecutionException()
+    {
+        // Arrange.
+        Mock<IProcessRunner> mockProcessRunner = new();
+        mockProcessRunner.Setup(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ProcessKillException("Failed to kill process."));
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
+
+        // Act & Assert.
+        SkillExecutionException exception = await Assert.ThrowsAsync<SkillExecutionException>(() => skillService.ExecuteSkillAsync(_fixture.Create<string>(), _fixture.Create<string>(), cancellationToken));
+        Assert.Equal("Skill execution was canceled, but failed to kill the process.", exception.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteSkillAsync_UnexpectedException_ThrowsSkillExecutionException()
+    {
+        // Arrange.
+        Mock<IProcessRunner> mockProcessRunner = new();
+        mockProcessRunner.Setup(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new Exception("Unexpected error."));
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
+
+        // Act & Assert.
+        SkillExecutionException exception = await Assert.ThrowsAsync<SkillExecutionException>(() => skillService.ExecuteSkillAsync(_fixture.Create<string>(), _fixture.Create<string>(), cancellationToken));
+        Assert.Equal("An unexpected error occurred during skill execution.", exception.Message);
+    }
+
     [Fact]
     public void DetectSkills_GoodSkills_ReturnsSkillMessages()
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "skills");
-        SkillProvider provider = new(testDir);
+
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillService skillService = new(testDir, mockProcessRunner.Object);
 
         // Act.
-        SkillMessage[] skills = provider.DetectSkills();
+        SkillMessage[] skills = skillService.DetectSkills();
 
         // Assert.
-        Assert.Equal(2 ,skills.Length);
+        Assert.Equal(2, skills.Length);
         AssertSkillMessage(
             skills[0],
             "goodskill",
@@ -46,10 +134,12 @@ public class SkillProviderTests
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
-        SkillProvider provider = new(string.Empty);
+        
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillService skillService = new(testDir, mockProcessRunner.Object);
 
         // Act.
-        bool isValid = provider.ValidateDirectory(testDir);
+        bool isValid = skillService.ValidateDirectory(testDir);
 
         // Assert.
         Assert.True(isValid);
@@ -63,10 +153,12 @@ public class SkillProviderTests
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
-        SkillProvider provider = new(string.Empty);
+        
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillService skillService = new(testDir, mockProcessRunner.Object);
 
         // Act & Assert.
-        Assert.Throws<SkillDirectoryValidationException>(() => provider.ValidateDirectory(testDir));
+        Assert.Throws<SkillDirectoryValidationException>(() => skillService.ValidateDirectory(testDir));
     }
 
     [Fact]
@@ -74,10 +166,12 @@ public class SkillProviderTests
     {
         // Arrange.
         string skillContent = ReadSkill("data/SKILL.md");
-        SkillProvider provider = new(string.Empty);
+        
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
 
         // Act.
-        SkillMessage result = provider.Parse(skillContent);
+        SkillMessage result = skillService.Parse(skillContent);
 
         // Assert.
         AssertSkillMessage(
@@ -98,10 +192,11 @@ public class SkillProviderTests
     {
         // Arrange.
         string skillContent = ReadSkill("data/MIN_SKILL.md");
-        SkillProvider provider = new(string.Empty);
-
+        
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
         // Act.
-        SkillMessage result = provider.Parse(skillContent);
+        SkillMessage result = skillService.Parse(skillContent);
 
         // Assert.
         AssertSkillMessage(
@@ -120,10 +215,12 @@ public class SkillProviderTests
     {
         // Arrange.
         string skillContent = ReadSkill(relativePath);
-        SkillProvider provider = new(string.Empty);
+        
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
 
         // Act & Assert.
-        Assert.Throws<SkillParseException>(() => provider.Parse(skillContent));
+        Assert.Throws<SkillParseException>(() => skillService.Parse(skillContent));
     }
 
     [Theory]
@@ -134,10 +231,12 @@ public class SkillProviderTests
     {
         // Arrange.
         string skillContent = ReadSkill(relativePath);
-        SkillProvider provider = new(string.Empty);
+        
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
 
         // Act.
-        SkillMessage result = provider.Parse(skillContent);
+        SkillMessage result = skillService.Parse(skillContent);
 
         // Assert.
         Assert.Equal("pdf-processing", result.Name);

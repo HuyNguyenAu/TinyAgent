@@ -34,9 +34,9 @@ public sealed record InputMessage(string Content) : IMessage;
 public sealed record PromptMessage(string Content) : IMessage;
 public sealed record CommandMessage(string Name, string Arguments) : IMessage;
 public sealed record CommandCompletedMessage() : IMessage;
-public sealed record ToolCallMessage(string ToolName, string Arguments) : IMessage;
-public sealed record ToolResultMessage(string Content) : IMessage;
-public sealed record ToolErrorMessage(string Reason) : IMessage;
+public sealed record ExtensionCallMessage(string FileName, string Arguments) : IMessage;
+public sealed record ExtensionResultMessage(string Content) : IMessage;
+public sealed record ExtensionErrorMessage(string Reason) : IMessage;
 public sealed record RetryMessage() : IMessage;
 public sealed record AbortMessage() : IMessage;
 public sealed record GenerationCompletedMessage() : IMessage;
@@ -68,10 +68,10 @@ internal sealed class Agent(ILogger<Agent> logger) : IAgent
                 (State.ParseInput, CommandMessage) => State.ExecuteCommand,
                 (State.ExecuteCommand, CommandCompletedMessage) => State.Idle,
                 (State.ExecuteCommand, SystemExceptionMessage) => State.Panic,
-                (State.Generate, ToolCallMessage) => State.InvokeExtension,
+                (State.Generate, ExtensionCallMessage) => State.InvokeExtension,
                 (State.Generate, GenerationCompletedMessage) => State.Idle,
-                (State.InvokeExtension, ToolResultMessage) => State.Generate,
-                (State.InvokeExtension, ToolErrorMessage) => State.HandleError,
+                (State.InvokeExtension, ExtensionResultMessage) => State.Generate,
+                (State.InvokeExtension, ExtensionErrorMessage) => State.HandleError,
                 (State.HandleError, RetryMessage) => State.Generate,
                 (State.HandleError, AbortMessage) => State.Idle,
                 (State.Panic, RebootMessage) => State.Idle,
@@ -101,8 +101,8 @@ internal sealed class Agent(ILogger<Agent> logger) : IAgent
             State.Idle => [nameof(InputMessage)],
             State.ParseInput => [nameof(PromptMessage), nameof(CommandMessage)],
             State.ExecuteCommand => [nameof(CommandCompletedMessage), nameof(SystemExceptionMessage)],
-            State.Generate => [nameof(ToolCallMessage), nameof(GenerationCompletedMessage)],
-            State.InvokeExtension => [nameof(ToolResultMessage), nameof(ToolErrorMessage)],
+            State.Generate => [nameof(ExtensionCallMessage), nameof(GenerationCompletedMessage)],
+            State.InvokeExtension => [nameof(ExtensionResultMessage), nameof(ExtensionErrorMessage)],
             State.HandleError => [nameof(RetryMessage), nameof(AbortMessage)],
             State.Panic => [nameof(RebootMessage), nameof(ShutdownMessage)],
             State.Terminated => [],

@@ -1,12 +1,18 @@
 ﻿namespace TinyAgent.Core;
 
-public interface IInputProvider
+public static class Command
+{
+    public const string New = "new";
+    public const string Quit = "quit";
+}
+
+public interface IInputService
 {
     Task<string> GetUserInputAsync(CancellationToken cancellationToken);
     bool TryParseCommand(string value, out string commandName);
 }
 
-internal sealed class InputProvider : IInputProvider
+internal sealed class InputService : IInputService
 {
     public Task<string> GetUserInputAsync(CancellationToken cancellationToken)
     {

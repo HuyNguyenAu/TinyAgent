@@ -28,9 +28,9 @@ public class AgentTests
             _fixture.Create<PromptMessage>(),
             _fixture.Create<CommandMessage>(),
             _fixture.Create<CommandCompletedMessage>(),
-            _fixture.Create<ToolCallMessage>(),
-            _fixture.Create<ToolResultMessage>(),
-            _fixture.Create<ToolErrorMessage>(),
+            _fixture.Create<ExtensionCallMessage>(),
+            _fixture.Create<ExtensionResultMessage>(),
+            _fixture.Create<ExtensionErrorMessage>(),
             _fixture.Create<RetryMessage>(),
             _fixture.Create<AbortMessage>(),
             _fixture.Create<AbortMessage>(),
@@ -151,7 +151,7 @@ public class AgentTests
             ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<PromptMessage>());
 
             // Act & Assert.
-            if (message.GetType().Name == nameof(ToolCallMessage))
+            if (message.GetType().Name == nameof(ExtensionCallMessage))
             {
                 agent.Trigger(message);
 
@@ -178,10 +178,10 @@ public class AgentTests
             // Arrange.
             Mock<ILogger<Agent>> loggerMock = new();
             Agent agent = new(loggerMock.Object);
-            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<PromptMessage>(), _fixture.Create<ToolCallMessage>());
+            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<PromptMessage>(), _fixture.Create<ExtensionCallMessage>());
 
             // Act & Assert.
-            if (message.GetType().Name == nameof(ToolResultMessage))
+            if (message.GetType().Name == nameof(ExtensionResultMessage))
             {
                 agent.Trigger(message);
 
@@ -202,7 +202,7 @@ public class AgentTests
             // Arrange.
             Mock<ILogger<Agent>> loggerMock = new();
             Agent agent = new(loggerMock.Object);
-            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<PromptMessage>(), _fixture.Create<ToolCallMessage>(), _fixture.Create<ToolErrorMessage>());
+            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<PromptMessage>(), _fixture.Create<ExtensionCallMessage>(), _fixture.Create<ExtensionErrorMessage>());
 
             // Act & Assert.
             if (message.GetType().Name == nameof(RetryMessage))

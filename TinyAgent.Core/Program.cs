@@ -21,9 +21,15 @@ class Program
         messagePublisher.Register(new ConsoleConsumer());
         messagePublisher.Register(historyConsumer);
 
+        ProcessRunner processRunner = new();
+
+        string rootFolder = AppDomain.CurrentDomain.BaseDirectory;
+        string skillsFolder = Path.Combine(rootFolder, "tiny_agent", "skills");
+
         Handler handler = new(
-            new InputProvider(),
+            new InputService(),
             new OpenAIProvider(client, historyConsumer),
+            new SkillService(skillsFolder, processRunner),
             messagePublisher,
             loggerFactory.CreateLogger<Handler>()
         );
@@ -40,9 +46,9 @@ class Program
         {
             orchestrator.RunAsync(cancellationTokenSource.Token).GetAwaiter().GetResult();
         }
-        catch (Exception ex)
+        catch (Exception e)
         {
-            Console.WriteLine($"An error occurred: {ex.Message}");
+            Console.WriteLine($"An error occurred: {e.Message}");
         }
         finally
         {

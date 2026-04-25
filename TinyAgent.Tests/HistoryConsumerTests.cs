@@ -69,8 +69,8 @@ public class HistoryConsumerTests
         
         // Act.
         historyConsumer.OnMessage(new ToolCallReceivedMessage(toolName, toolArguments));
-        historyConsumer.OnMessage(new ToolResultMessage(toolResult));
-        historyConsumer.OnMessage(new ToolErrorMessage(toolError));
+        historyConsumer.OnMessage(new ExtensionResultMessage(toolResult));
+        historyConsumer.OnMessage(new ExtensionErrorMessage(toolError));
 
         // Assert.
         Assert.Equal(3, historyConsumer.GetHistory().Count);
