@@ -40,7 +40,6 @@ public sealed record ToolInvocationErrorMessage(string Reason) : IMessage;
 public sealed record RetryMessage() : IMessage;
 public sealed record AbortMessage() : IMessage;
 public sealed record GenerationCompletedMessage() : IMessage;
-public sealed record ResetMessage() : IMessage;
 public sealed record CommandErrorMessage(Exception Exception) : IMessage;
 public sealed record RebootMessage() : IMessage;
 public sealed record ShutdownMessage() : IMessage;

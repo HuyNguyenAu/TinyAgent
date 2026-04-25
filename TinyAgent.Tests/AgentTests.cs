@@ -35,7 +35,6 @@ public class AgentTests
             _fixture.Create<AbortMessage>(),
             _fixture.Create<AbortMessage>(),
             _fixture.Create<GenerationCompletedMessage>(),
-            _fixture.Create<ResetMessage>(),
             _fixture.Create<CommandErrorMessage>(),
             _fixture.Create<RebootMessage>(),
             _fixture.Create<ShutdownMessage>(),
