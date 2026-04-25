@@ -7,10 +7,10 @@ namespace TinyAgent.Core;
 
 #region Messages
 
-public sealed record TextChunkReceivedMessage(string Content) : IMessage;
-public sealed record LengthLimitReachedMessage(string Content) : IMessage;
-public sealed record FinalOutputMessageReceived(string Content) : IMessage;
-public sealed record ToolCallReceivedMessage(string ToolName, string Arguments) : IMessage;
+public sealed record AssistantTextChunkMessage(string Content) : IMessage;
+public sealed record TextLengthLimitReachedMessage(string Content) : IMessage;
+public sealed record FinalAssistantOutputMessage(string Content) : IMessage;
+public sealed record OpenAIToolCallMessage(string ToolName, string Arguments) : IMessage;
 
 #endregion
 
@@ -45,6 +45,7 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
             }
 
             bool isFinishReasonStopOrLength = update.FinishReason == ChatFinishReason.Length || update.FinishReason == ChatFinishReason.Stop;
+        
             foreach (ChatMessageContentPart part in update.ContentUpdate)
             {
                 if (isFinishReasonStopOrLength && part == update.ContentUpdate.LastOrDefault())
@@ -52,7 +53,7 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
                     continue;
                 }
 
-                yield return new TextChunkReceivedMessage(part.Text);
+                yield return new AssistantTextChunkMessage(part.Text);
             }
 
             string finalContentPart = update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty;
@@ -61,16 +62,16 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
             {
                 foreach ((StringBuilder Name, StringBuilder Args) in toolCalls.Values)
                 {
-                    yield return new ToolCallReceivedMessage(Name.ToString(), Args.ToString());
+                    yield return new OpenAIToolCallMessage(Name.ToString(), Args.ToString());
                 }
             }
             else if (update.FinishReason == ChatFinishReason.Length)
             {
-                yield return new LengthLimitReachedMessage(finalContentPart);
+                yield return new TextLengthLimitReachedMessage(finalContentPart);
             }
             else if (update.FinishReason == ChatFinishReason.Stop)
             {
-                yield return new FinalOutputMessageReceived(finalContentPart);
+                yield return new FinalAssistantOutputMessage(finalContentPart);
             }
         }
     }

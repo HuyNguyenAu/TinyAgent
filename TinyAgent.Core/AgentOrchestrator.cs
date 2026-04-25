@@ -4,20 +4,20 @@ namespace TinyAgent.Core;
 
 #region Messages
 
-public sealed record EmptyMessage() : IMessage;
+public sealed record InitialMessage() : IMessage;
 
 #endregion
 
-public interface IAgentOrchestrator
+public interface IAgentRunner
 {
     Task RunAsync(CancellationToken cancellationToken);
 }
 
-internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger<AgentOrchestrator> logger) : IAgentOrchestrator
+internal class AgentRunner(IAgent agent, IStateHandler handler, ILogger<AgentRunner> logger) : IAgentRunner
 {
     public async Task RunAsync(CancellationToken cancellationToken)
     {
-        IMessage previousMessage = new EmptyMessage();
+        IMessage lastMessage = new InitialMessage();
 
         while (!cancellationToken.IsCancellationRequested)
         {
@@ -28,19 +28,19 @@ internal class AgentOrchestrator(IAgent agent, IHandler handler, ILogger<AgentOr
                 break;
             }
 
-            await foreach (IMessage message in handler.HandleAsync(currentState, previousMessage, cancellationToken).WithCancellation(cancellationToken))
+            await foreach (IMessage nextMessage in handler.HandleAsync(currentState, lastMessage, cancellationToken).WithCancellation(cancellationToken))
             {
                 if (logger.IsEnabled(LogLevel.Debug))
                 {
                     logger.LogDebug(
                         "Received message of type {MessageType} in state {State}",
-                        message.GetType().Name,
+                        nextMessage.GetType().Name,
                         currentState
                     );
                 }
 
-                agent.Trigger(message);
-                previousMessage = message;
+                agent.Trigger(nextMessage);
+                lastMessage = nextMessage;
             }
         }
     }

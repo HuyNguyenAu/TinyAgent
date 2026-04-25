@@ -104,13 +104,13 @@ public class OpenAIProviderTests
         // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
 
-        Assert.IsType<TextChunkReceivedMessage>(messages[0]);
-        Assert.Equal(updates[0].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[0]).Content);
+        Assert.IsType<AssistantTextChunkMessage>(messages[0]);
+        Assert.Equal(updates[0].ContentUpdate[0].Text, ((AssistantTextChunkMessage)messages[0]).Content);
 
-        Assert.IsType<TextChunkReceivedMessage>(messages[1]);
-        Assert.Equal(updates[1].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[1]).Content);
+        Assert.IsType<AssistantTextChunkMessage>(messages[1]);
+        Assert.Equal(updates[1].ContentUpdate[0].Text, ((AssistantTextChunkMessage)messages[1]).Content);
 
-        FinalOutputMessageReceived finalOutputMessage = Assert.IsType<FinalOutputMessageReceived>(messages[2]);
+        FinalAssistantOutputMessage finalOutputMessage = Assert.IsType<FinalAssistantOutputMessage>(messages[2]);
         Assert.Equal(updates[1].ContentUpdate[1].Text, finalOutputMessage.Content);
     }
 
@@ -129,13 +129,13 @@ public class OpenAIProviderTests
         // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
 
-        Assert.IsType<TextChunkReceivedMessage>(messages[0]);
-        Assert.Equal(updates[0].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[0]).Content);
+        Assert.IsType<AssistantTextChunkMessage>(messages[0]);
+        Assert.Equal(updates[0].ContentUpdate[0].Text, ((AssistantTextChunkMessage)messages[0]).Content);
 
-        Assert.IsType<TextChunkReceivedMessage>(messages[1]);
-        Assert.Equal(updates[1].ContentUpdate[0].Text, ((TextChunkReceivedMessage)messages[1]).Content);
+        Assert.IsType<AssistantTextChunkMessage>(messages[1]);
+        Assert.Equal(updates[1].ContentUpdate[0].Text, ((AssistantTextChunkMessage)messages[1]).Content);
 
-        LengthLimitReachedMessage lengthLimitReachedMessage = Assert.IsType<LengthLimitReachedMessage>(messages[2]);
+        TextLengthLimitReachedMessage lengthLimitReachedMessage = Assert.IsType<TextLengthLimitReachedMessage>(messages[2]);
         Assert.Equal(updates[1].ContentUpdate[1].Text, lengthLimitReachedMessage.Content);
     }
 
@@ -191,11 +191,11 @@ public class OpenAIProviderTests
         // Assert.
         Assert.Equal(updates.SelectMany(item => item.ToolCallUpdates.Select(update => update.Index)).Distinct().Count(), messages.Count);
 
-        ToolCallReceivedMessage firstToolCallReceivedMessage = Assert.IsType<ToolCallReceivedMessage>(messages[0]);
+        OpenAIToolCallMessage firstToolCallReceivedMessage = Assert.IsType<OpenAIToolCallMessage>(messages[0]);
         Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionName}{updates[1].ToolCallUpdates[0].FunctionName}", firstToolCallReceivedMessage.ToolName);
         Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[0].FunctionArgumentsUpdate}", firstToolCallReceivedMessage.Arguments);
 
-        ToolCallReceivedMessage secondToolCallReceivedMessage = Assert.IsType<ToolCallReceivedMessage>(messages[1]);
+        OpenAIToolCallMessage secondToolCallReceivedMessage = Assert.IsType<OpenAIToolCallMessage>(messages[1]);
         Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionName}{updates[1].ToolCallUpdates[1].FunctionName}", secondToolCallReceivedMessage.ToolName);
         Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[1].FunctionArgumentsUpdate}", secondToolCallReceivedMessage.Arguments);
     }
@@ -214,6 +214,6 @@ public class OpenAIProviderTests
 
         // Assert.
         Assert.Equal(updates.Count, messages.Count);
-        Assert.IsType<FinalOutputMessageReceived>(messages[0]);
+        Assert.IsType<FinalAssistantOutputMessage>(messages[0]);
     }
 }

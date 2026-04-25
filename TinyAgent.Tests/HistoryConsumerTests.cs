@@ -17,7 +17,7 @@ public class HistoryConsumerTests
         HistoryConsumer historyConsumer = new();
         
         // Act.
-        historyConsumer.OnMessage(new PromptMessage(promptContent));
+        historyConsumer.OnMessage(new PromptRequestMessage(promptContent));
         
         // Assert.
         Assert.Single(historyConsumer.GetHistory());
@@ -41,9 +41,9 @@ public class HistoryConsumerTests
         HistoryConsumer historyConsumer = new();
 
         // Act.
-        historyConsumer.OnMessage(new TextChunkReceivedMessage(first));
-        historyConsumer.OnMessage(new TextChunkReceivedMessage(second));
-        historyConsumer.OnMessage(new FinalOutputMessageReceived(final));
+        historyConsumer.OnMessage(new AssistantTextChunkMessage(first));
+        historyConsumer.OnMessage(new AssistantTextChunkMessage(second));
+        historyConsumer.OnMessage(new FinalAssistantOutputMessage(final));
 
         // Assert.
         Assert.Single(historyConsumer.GetHistory());
@@ -68,9 +68,9 @@ public class HistoryConsumerTests
         HistoryConsumer historyConsumer = new();
         
         // Act.
-        historyConsumer.OnMessage(new ToolCallReceivedMessage(toolName, toolArguments));
-        historyConsumer.OnMessage(new ExtensionResultMessage(toolResult));
-        historyConsumer.OnMessage(new ExtensionErrorMessage(toolError));
+        historyConsumer.OnMessage(new OpenAIToolCallMessage(toolName, toolArguments));
+        historyConsumer.OnMessage(new ToolInvocationResultMessage(toolResult));
+        historyConsumer.OnMessage(new ToolInvocationErrorMessage(toolError));
 
         // Assert.
         Assert.Equal(3, historyConsumer.GetHistory().Count);
@@ -101,7 +101,7 @@ public class HistoryConsumerTests
         HistoryConsumer historyConsumer = new();
 
         // Act.
-        historyConsumer.OnMessage(new CommandMessage(_fixture.Create<string>(), _fixture.Create<string>()));
+        historyConsumer.OnMessage(new CommandRequestMessage(_fixture.Create<string>(), _fixture.Create<string>()));
 
         // Assert.
         Assert.Empty(historyConsumer.GetHistory());

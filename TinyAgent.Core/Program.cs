@@ -26,18 +26,18 @@ class Program
         string rootFolder = AppDomain.CurrentDomain.BaseDirectory;
         string skillsFolder = Path.Combine(rootFolder, "tiny_agent", "skills");
 
-        Handler handler = new(
+        StateHandler handler = new(
             new InputService(),
             new OpenAIProvider(client, historyConsumer),
             new SkillService(skillsFolder, processRunner),
             messagePublisher,
-            loggerFactory.CreateLogger<Handler>()
+            loggerFactory.CreateLogger<StateHandler>()
         );
 
-        AgentOrchestrator orchestrator = new(
+        AgentRunner orchestrator = new(
             new Agent(loggerFactory.CreateLogger<Agent>()),
             handler,
-            loggerFactory.CreateLogger<AgentOrchestrator>()
+            loggerFactory.CreateLogger<AgentRunner>()
         );
 
         using CancellationTokenSource cancellationTokenSource = new();

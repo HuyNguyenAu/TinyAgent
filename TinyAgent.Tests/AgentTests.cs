@@ -24,19 +24,19 @@ public class AgentTests
     {
         return
         [
-            _fixture.Create<InputMessage>(),
-            _fixture.Create<PromptMessage>(),
-            _fixture.Create<CommandMessage>(),
-            _fixture.Create<CommandCompletedMessage>(),
-            _fixture.Create<ExtensionCallMessage>(),
-            _fixture.Create<ExtensionResultMessage>(),
-            _fixture.Create<ExtensionErrorMessage>(),
+            _fixture.Create<UserInputMessage>(),
+            _fixture.Create<PromptRequestMessage>(),
+            _fixture.Create<CommandRequestMessage>(),
+            _fixture.Create<CommandExecutionCompletedMessage>(),
+            _fixture.Create<ToolInvocationMessage>(),
+            _fixture.Create<ToolInvocationResultMessage>(),
+            _fixture.Create<ToolInvocationErrorMessage>(),
             _fixture.Create<RetryMessage>(),
             _fixture.Create<AbortMessage>(),
             _fixture.Create<AbortMessage>(),
             _fixture.Create<GenerationCompletedMessage>(),
             _fixture.Create<ResetMessage>(),
-            _fixture.Create<SystemExceptionMessage>(),
+            _fixture.Create<CommandErrorMessage>(),
             _fixture.Create<RebootMessage>(),
             _fixture.Create<ShutdownMessage>(),
         ];
@@ -50,8 +50,8 @@ public class AgentTests
         }
         catch (Exception e)
         {
-            Assert.IsType<TriggerException>(e);
-            Assert.IsType<TransitionException>(e.InnerException);
+            Assert.IsType<MessageProcessingException>(e);
+            Assert.IsType<InvalidStateTransitionException>(e.InnerException);
         }
     }
 
@@ -67,7 +67,7 @@ public class AgentTests
             Agent agent = new(loggerMock.Object);
 
             // Act & Assert.
-            if (message.GetType().Name == nameof(InputMessage))
+            if (message.GetType().Name == nameof(UserInputMessage))
             {
                 agent.Trigger(message);
 
@@ -88,16 +88,16 @@ public class AgentTests
             // Arrange.
             Mock<ILogger<Agent>> loggerMock = new();
             Agent agent = new(loggerMock.Object);
-            ArrangeState(agent, _fixture.Create<InputMessage>());
+            ArrangeState(agent, _fixture.Create<UserInputMessage>());
 
             // Act & Assert.
-            if (message.GetType().Name == nameof(PromptMessage))
+            if (message.GetType().Name == nameof(PromptRequestMessage))
             {
                 agent.Trigger(message);
 
                 Assert.Equal(State.Generate, agent.CurrentState);
             }
-            else if (message.GetType().Name == nameof(CommandMessage))
+            else if (message.GetType().Name == nameof(CommandRequestMessage))
             {
                 agent.Trigger(message);
 
@@ -118,16 +118,16 @@ public class AgentTests
             // Arrange.
             Mock<ILogger<Agent>> loggerMock = new();
             Agent agent = new(loggerMock.Object);
-            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<CommandMessage>());
+            ArrangeState(agent, _fixture.Create<UserInputMessage>(), _fixture.Create<CommandRequestMessage>());
 
             // Act & Assert.
-            if (message.GetType().Name == nameof(CommandCompletedMessage))
+            if (message.GetType().Name == nameof(CommandExecutionCompletedMessage))
             {
                 agent.Trigger(message);
 
                 Assert.Equal(State.Idle, agent.CurrentState);
             }
-            else if (message.GetType().Name == nameof(SystemExceptionMessage))
+            else if (message.GetType().Name == nameof(CommandErrorMessage))
             {
                 agent.Trigger(message);
 
@@ -141,21 +141,21 @@ public class AgentTests
     }
 
     [Fact]
-    public void Trigger_When_From_Generate_State_Should_Transition_To_InvokeExtension_On_ToolCall_Or_To_Idle_On_GenerationCompleted()
+    public void Trigger_When_From_Generate_State_Should_Transition_To_InvokeTool_On_ToolCall_Or_To_Idle_On_GenerationCompleted()
     {
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
             Mock<ILogger<Agent>> loggerMock = new();
             Agent agent = new(loggerMock.Object);
-            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<PromptMessage>());
+            ArrangeState(agent, _fixture.Create<UserInputMessage>(), _fixture.Create<PromptRequestMessage>());
 
             // Act & Assert.
-            if (message.GetType().Name == nameof(ExtensionCallMessage))
+            if (message.GetType().Name == nameof(ToolInvocationMessage))
             {
                 agent.Trigger(message);
 
-                Assert.Equal(State.InvokeExtension, agent.CurrentState);
+                Assert.Equal(State.InvokeTool, agent.CurrentState);
             }
             else if (message.GetType().Name == nameof(GenerationCompletedMessage))
             {
@@ -171,17 +171,17 @@ public class AgentTests
     }
 
     [Fact]
-    public void Trigger_When_From_InvokeExtension_State_Should_Transition_To_Generate_On_ExtensionResult()
+    public void Trigger_When_From_InvokeTool_State_Should_Transition_To_Generate_On_ToolInvocationResult()
     {
         foreach (IMessage message in MessageFixtures())
         {
             // Arrange.
             Mock<ILogger<Agent>> loggerMock = new();
             Agent agent = new(loggerMock.Object);
-            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<PromptMessage>(), _fixture.Create<ExtensionCallMessage>());
+            ArrangeState(agent, _fixture.Create<UserInputMessage>(), _fixture.Create<PromptRequestMessage>(), _fixture.Create<ToolInvocationMessage>());
 
             // Act & Assert.
-            if (message.GetType().Name == nameof(ExtensionResultMessage))
+            if (message.GetType().Name == nameof(ToolInvocationResultMessage))
             {
                 agent.Trigger(message);
 
@@ -202,7 +202,7 @@ public class AgentTests
             // Arrange.
             Mock<ILogger<Agent>> loggerMock = new();
             Agent agent = new(loggerMock.Object);
-            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<PromptMessage>(), _fixture.Create<ExtensionCallMessage>(), _fixture.Create<ExtensionErrorMessage>());
+            ArrangeState(agent, _fixture.Create<UserInputMessage>(), _fixture.Create<PromptRequestMessage>(), _fixture.Create<ToolInvocationMessage>(), _fixture.Create<ToolInvocationErrorMessage>());
 
             // Act & Assert.
             if (message.GetType().Name == nameof(RetryMessage))
@@ -232,7 +232,7 @@ public class AgentTests
             // Arrange.
             Mock<ILogger<Agent>> loggerMock = new();
             Agent agent = new(loggerMock.Object);
-            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<CommandMessage>(), _fixture.Create<SystemExceptionMessage>());
+            ArrangeState(agent, _fixture.Create<UserInputMessage>(), _fixture.Create<CommandRequestMessage>(), _fixture.Create<CommandErrorMessage>());
 
             // Act & Assert.
             if (message.GetType().Name == nameof(RebootMessage))
@@ -262,7 +262,7 @@ public class AgentTests
             // Arrange.
             Mock<ILogger<Agent>> loggerMock = new();
             Agent agent = new(loggerMock.Object);
-            ArrangeState(agent, _fixture.Create<InputMessage>(), _fixture.Create<CommandMessage>(), _fixture.Create<SystemExceptionMessage>(), _fixture.Create<ShutdownMessage>());
+            ArrangeState(agent, _fixture.Create<UserInputMessage>(), _fixture.Create<CommandRequestMessage>(), _fixture.Create<CommandErrorMessage>(), _fixture.Create<ShutdownMessage>());
 
             // Act.
             agent.Trigger(message);

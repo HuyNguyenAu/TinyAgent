@@ -5,20 +5,20 @@ namespace TinyAgent.Core;
 
 #region Exceptions
 
-public sealed class UnhandledStreamMessageException(string type, IReadOnlyList<string> expectedTypes)
+public sealed class UnsupportedStreamMessageException(string type, IReadOnlyList<string> expectedTypes)
     : Exception($"Expected stream message of type {string.Join(" or ", expectedTypes)} but received {type}.");
-public sealed class UnhandledStateException(State state) : Exception($"No handler implemented for state {state}.");
+public sealed class UnsupportedStateException(State state) : Exception($"No handler implemented for state {state}.");
 
 #endregion
 
-public interface IHandler
+public interface IStateHandler
 {
-    IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage incomingMessage, CancellationToken cancellationToken);
 }
 
-internal sealed class Handler(IInputService inputService, IOpenAIProvider openAIProvider, ISkillService skillService, IPublisher messagePublisher, ILogger<Handler> logger) : IHandler
+internal sealed class StateHandler(IInputService inputService, IOpenAIProvider openAIProvider, ISkillService skillService, IPublisher messagePublisher, ILogger<StateHandler> logger) : IStateHandler
 {
-    public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage message, CancellationToken cancellationToken)
+    public IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage incomingMessage, CancellationToken cancellationToken)
     {
         if (logger.IsEnabled(LogLevel.Debug))
         {
@@ -28,76 +28,76 @@ internal sealed class Handler(IInputService inputService, IOpenAIProvider openAI
         return state switch
         {
             State.Idle => OnIdleAsync(cancellationToken),
-            State.ParseInput => OnParseInputAsync(message, cancellationToken),
-            State.Generate => OnGenerateAsync(message, cancellationToken),
-            State.InvokeExtension => OnInvokeExtensionAsync(message, cancellationToken),
-            _ => throw new UnhandledStateException(state)
+            State.ParseInput => OnParseInputAsync(incomingMessage, cancellationToken),
+            State.Generate => OnGenerateAsync(incomingMessage, cancellationToken),
+            State.InvokeTool => OnInvokeToolAsync(incomingMessage, cancellationToken),
+            _ => throw new UnsupportedStateException(state)
         };
     }
 
     private async IAsyncEnumerable<IMessage> OnIdleAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        yield return new InputMessage(await inputService.GetUserInputAsync(cancellationToken));
+        yield return new UserInputMessage(await inputService.GetUserInputAsync(cancellationToken));
     }
 
-    private async IAsyncEnumerable<IMessage> OnParseInputAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<IMessage> OnParseInputAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (message is not InputMessage inputMessage)
+        if (incomingMessage is not UserInputMessage inputMessage)
         {
-            throw new ArgumentException($"Expected message of type {nameof(InputMessage)} but received {message.GetType().Name}");
+            throw new ArgumentException($"Expected message of type {nameof(UserInputMessage)} but received {incomingMessage.GetType().Name}");
         }
 
         if (inputService.TryParseCommand(inputMessage.Content, out string commandName))
         {
-            yield return new CommandMessage(commandName, string.Empty);
+            yield return new CommandRequestMessage(commandName, string.Empty);
             yield break;
         }
 
-        PromptMessage promptMessage = new(inputMessage.Content);
+        PromptRequestMessage promptMessage = new(inputMessage.Content);
         messagePublisher.Publish(promptMessage);
 
         yield return promptMessage;
     }
 
-    private async IAsyncEnumerable<IMessage> OnGenerateAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<IMessage> OnGenerateAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (message is not PromptMessage promptMessage)
+        if (incomingMessage is not PromptRequestMessage promptMessage)
         {
-            throw new ArgumentException($"Expected message of type {nameof(PromptMessage)} but received {message.GetType().Name}");
+            throw new ArgumentException($"Expected message of type {nameof(PromptRequestMessage)} but received {incomingMessage.GetType().Name}");
         }
 
         await foreach (IMessage streamMessage in openAIProvider.StreamPromptAsync(promptMessage.Content, cancellationToken))
         {
             switch (streamMessage)
             {
-                case TextChunkReceivedMessage textChunk:
+                case AssistantTextChunkMessage textChunk:
                     messagePublisher.Publish(textChunk);
                     break;
-                case LengthLimitReachedMessage lengthLimit:
+                case TextLengthLimitReachedMessage lengthLimit:
                     messagePublisher.Publish(lengthLimit);
                     yield return new GenerationCompletedMessage();
                     break;
-                case FinalOutputMessageReceived finalOutput:
+                case FinalAssistantOutputMessage finalOutput:
                     messagePublisher.Publish(finalOutput);
                     yield return new GenerationCompletedMessage();
                     break;
-                case ToolCallReceivedMessage toolCall:
-                    yield return new ExtensionCallMessage(toolCall.ToolName, toolCall.Arguments);
+                case OpenAIToolCallMessage toolCall:
+                    yield return new ToolInvocationMessage(toolCall.ToolName, toolCall.Arguments);
                     break;
                 default:
-                    throw new UnhandledStreamMessageException(
+                    throw new UnsupportedStreamMessageException(
                         streamMessage.GetType().Name,
-                        [nameof(TextChunkReceivedMessage), nameof(ToolCallReceivedMessage), nameof(LengthLimitReachedMessage), nameof(FinalOutputMessageReceived)]
+                        [nameof(AssistantTextChunkMessage), nameof(OpenAIToolCallMessage), nameof(TextLengthLimitReachedMessage), nameof(FinalAssistantOutputMessage)]
                     );
             }
         }
     }
 
-    private async IAsyncEnumerable<IMessage> OnInvokeExtensionAsync(IMessage message, [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<IMessage> OnInvokeToolAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (message is not ExtensionCallMessage extensionCallMessage)
+        if (incomingMessage is not ToolInvocationMessage toolInvocationMessage)
         {
-            throw new ArgumentException($"Expected message of type {nameof(ExtensionCallMessage)} but received {message.GetType().Name}");
+            throw new ArgumentException($"Expected message of type {nameof(ToolInvocationMessage)} but received {incomingMessage.GetType().Name}");
         }
 
         string result = string.Empty;
@@ -105,7 +105,7 @@ internal sealed class Handler(IInputService inputService, IOpenAIProvider openAI
 
         try
         {
-            result = await skillService.ExecuteSkillAsync(extensionCallMessage.FileName, extensionCallMessage.Arguments, cancellationToken);
+            result = await skillService.ExecuteSkillAsync(toolInvocationMessage.FileName, toolInvocationMessage.Arguments, cancellationToken);
         }
         catch (Exception e)
         {
@@ -114,11 +114,11 @@ internal sealed class Handler(IInputService inputService, IOpenAIProvider openAI
 
         if (error is null)
         {
-            yield return new ExtensionResultMessage(result);
+            yield return new ToolInvocationResultMessage(result);
         }
         else
         {
-            yield return new ExtensionErrorMessage($"Error executing skill: {error}");
+            yield return new ToolInvocationErrorMessage($"Error executing skill: {error}");
         }
     }
 }

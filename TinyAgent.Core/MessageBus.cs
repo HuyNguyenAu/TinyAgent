@@ -57,7 +57,7 @@ internal sealed class ConsoleConsumer : IConsumer
 
         switch (message)
         {
-            case TextChunkReceivedMessage textChunkReceivedMessage:
+            case AssistantTextChunkMessage textChunkReceivedMessage:
                 if (isFirstAssistantChunk)
                 {
                     Console.Write("Assistant: ");
@@ -66,12 +66,12 @@ internal sealed class ConsoleConsumer : IConsumer
 
                 Console.Write(textChunkReceivedMessage.Content);
                 break;
-            case LengthLimitReachedMessage lengthLimitReachedMessage:
+            case TextLengthLimitReachedMessage lengthLimitReachedMessage:
                 isFirstAssistantChunk = true;
 
                 Console.WriteLine(lengthLimitReachedMessage.Content);
                 break;
-            case FinalOutputMessageReceived finalOutputMessageReceived:
+            case FinalAssistantOutputMessage finalOutputMessageReceived:
                 isFirstAssistantChunk = true;
 
                 Console.WriteLine(finalOutputMessageReceived.Content);
@@ -123,25 +123,25 @@ internal sealed class HistoryConsumer : IHistoryConsumer
         {
             switch (message)
             {
-                case PromptMessage promptMessage:
+                case PromptRequestMessage promptMessage:
                     CommitAssistantBufferIfNeeded();
                     _entries.Add(new HistoryEntry(
                         HistoryEntryRole.User,
                         promptMessage.Content
                     ));
                     break;
-                case TextChunkReceivedMessage textChunkReceivedMessage:
+                case AssistantTextChunkMessage textChunkReceivedMessage:
                     _assistantBuffer.Append(textChunkReceivedMessage.Content);
                     break;
-                case LengthLimitReachedMessage lengthLimitReachedMessage:
+                case TextLengthLimitReachedMessage lengthLimitReachedMessage:
                     _assistantBuffer.Append(lengthLimitReachedMessage.Content);
                     CommitAssistantBufferIfNeeded();
                     break;
-                case FinalOutputMessageReceived finalOutputMessageReceived:
+                case FinalAssistantOutputMessage finalOutputMessageReceived:
                     _assistantBuffer.Append(finalOutputMessageReceived.Content);
                     CommitAssistantBufferIfNeeded();
                     break;
-                case ToolCallReceivedMessage toolCallReceivedMessage:
+                case OpenAIToolCallMessage toolCallReceivedMessage:
                     CommitAssistantBufferIfNeeded();
                     _entries.Add(new HistoryEntry(
                         HistoryEntryRole.ToolCall,
@@ -150,13 +150,13 @@ internal sealed class HistoryConsumer : IHistoryConsumer
                         toolCallReceivedMessage.Arguments
                     ));
                     break;
-                case ExtensionResultMessage toolResultMessage:
+                case ToolInvocationResultMessage toolResultMessage:
                     _entries.Add(new HistoryEntry(
                         HistoryEntryRole.ToolResult,
                         toolResultMessage.Content
                     ));
                     break;
-                case ExtensionErrorMessage toolErrorMessage:
+                case ToolInvocationErrorMessage toolErrorMessage:
                     _entries.Add(new HistoryEntry(
                         HistoryEntryRole.ToolError,
                         toolErrorMessage.Reason
