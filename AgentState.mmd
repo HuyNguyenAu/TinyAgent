@@ -1,0 +1,35 @@
+---
+config:
+  layout: elk
+  theme: dark
+  look: neo
+---
+stateDiagram
+  direction TB
+  state Active_Processing {
+    direction TB
+    [*] --> Parse_Input
+    Parse_Input --> Inference_Engine:PROMPT_REQUEST
+    Parse_Input --> Execute_Command:COMMAND_REQUEST
+    Execute_Command --> [*]:COMMAND_EXECUTION_COMPLETED
+    state Inference_Engine {
+      direction TB
+      [*] --> Generate
+      Generate --> Invoke_Extension:TOOL_INVOCATION
+      Invoke_Extension --> Generate:TOOL_INVOCATION_RESULT
+      Invoke_Extension --> Handle_Error:TOOL_INVOCATION_ERROR
+      Handle_Error --> Generate:RETRY [within_limit]
+      Handle_Error --> [*]:ABORT [limit_reached]
+      Generate --> [*]:GENERATION_COMPLETED [final_output | length_limit_reached]
+[*]      Generate
+      Invoke_Extension
+      Handle_Error
+[*]    }
+  }
+  [*] --> Idle
+  Idle --> Active_Processing:USER_INPUT
+  Active_Processing --> Idle:<br>
+  Active_Processing --> Panic:ABORT | COMMAND_EXECUTION_COMPLETED | SYSTEM_EXCEPTION
+  Panic --> Idle:REBOOT
+  Panic --> [*]:SHUTDOWN
+  Invoke_Extension:Invoke_Tool
