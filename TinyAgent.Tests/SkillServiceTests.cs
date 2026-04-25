@@ -10,7 +10,7 @@ public class SkillServiceTests
     private readonly Fixture _fixture = new();
 
     [Fact]
-    public async Task ExecuteSkillAsync_ValidCommand_ReturnsOutput()
+    public async Task ExecuteSkillAsync_ValidCommand_Should_ReturnOutput()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -28,7 +28,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public async Task ExecuteSkillAsync_NonZeroExitCode_ThrowsSkillExecutionException()
+    public async Task ExecuteSkillAsync_NonZeroExitCode_Should_ThrowSkillExecutionException()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -44,7 +44,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public async Task ExecuteSkillAsync_OperationCanceled_ThrowsSkillExecutionException()
+    public async Task ExecuteSkillAsync_OperationCanceled_Should_ThrowSkillExecutionException()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -60,7 +60,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public async Task ExecuteSkillAsync_ProcessKillException_ThrowsSkillExecutionException()
+    public async Task ExecuteSkillAsync_ProcessKillException_Should_ThrowSkillExecutionException()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -76,7 +76,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public async Task ExecuteSkillAsync_UnexpectedException_ThrowsSkillExecutionException()
+    public async Task ExecuteSkillAsync_UnexpectedException_Should_ThrowSkillExecutionException()
     {
         // Arrange.
         Mock<IProcessRunner> mockProcessRunner = new();
@@ -92,7 +92,7 @@ public class SkillServiceTests
     }
 
     [Fact]
-    public void DetectSkills_GoodSkills_ReturnsSkillMessages()
+    public void DetectSkills_GoodSkills_Should_ReturnSkillMessages()
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "skills");
@@ -130,7 +130,7 @@ public class SkillServiceTests
     [InlineData("data/missing_assets")]
     [InlineData("data/missing_references")]
     [InlineData("data/missing_scripts")]
-    public void ValidateDirectory_ValidSkillDirectory_ReturnsTrue(string relativePath)
+    public void ValidateDirectory_ValidSkillDirectory_Should_ReturnTrue(string relativePath)
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
@@ -149,7 +149,7 @@ public class SkillServiceTests
     [InlineData("data/missing_skill")]
     [InlineData("data/bad_references")]
     [InlineData("data/bad_scripts")]
-    public void ValidateDirectory_InvalidSkillDirectory_Throws(string relativePath)
+    public void ValidateDirectory_InvalidSkillDirectory_Should_Throw(string relativePath)
     {
         // Arrange.
         string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
