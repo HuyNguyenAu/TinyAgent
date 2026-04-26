@@ -34,7 +34,7 @@ public sealed record UserInputMessage(string Content) : IMessage;
 public sealed record PromptRequestMessage(string Content) : IMessage;
 public sealed record CommandRequestMessage(string Name, string Arguments) : IMessage;
 public sealed record CommandExecutionCompletedMessage() : IMessage;
-public sealed record ToolInvocationMessage(string FileName, string Arguments) : IMessage;
+public sealed record ToolInvocationMessage(string Name, string Arguments) : IMessage;
 public sealed record ToolInvocationResultMessage(string Content) : IMessage;
 public sealed record ToolInvocationErrorMessage(string Reason) : IMessage;
 public sealed record RetryMessage() : IMessage;

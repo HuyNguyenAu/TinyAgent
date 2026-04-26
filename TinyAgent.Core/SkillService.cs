@@ -10,8 +10,8 @@ public record SkillMessage(
     string Description,
     string? License,
     string? Compatibility,
-    string? Body,
-    Dictionary<string, string>? Metadata
+    Dictionary<string, string>? Metadata,
+    string? Body
 ) : IMessage
 {
     public SkillMessage() : this(default!, default!, null, null, null, null) { }
@@ -30,7 +30,7 @@ public class SkillExecutionException(string message, Exception? innerException =
 
 public interface ISkillService
 {
-    Task<string> ExecuteSkillAsync(string fileName, string arguments, CancellationToken cancellationToken);
+    Task<string> ExecuteSkillAsync(string name, string arguments, CancellationToken cancellationToken);
     SkillMessage[] DetectSkills();
     bool ValidateDirectory(string skillPath);
     SkillMessage Parse(string content);
@@ -38,12 +38,15 @@ public interface ISkillService
 
 internal sealed partial class SkillService(string skillsPath, IProcessRunner processRunner) : ISkillService
 {
-    public async Task<string> ExecuteSkillAsync(string fileName, string arguments, CancellationToken cancellationToken)
+    private List<SkillMessage> _skills = [];
+
+    public async Task<string> ExecuteSkillAsync(string name, string arguments, CancellationToken cancellationToken)
     {
         ProcessResult result;
+
         try
         {
-            result = await processRunner.RunAsync(fileName, arguments, cancellationToken);
+            result = await processRunner.RunAsync(name, arguments, cancellationToken);
         }
         catch (OperationCanceledException e)
         {
@@ -69,7 +72,8 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
     public SkillMessage[] DetectSkills()
     {
         string[] directories = Directory.GetDirectories(skillsPath);
-        List<SkillMessage> skills = [];
+
+        _skills.Clear();
 
         foreach (string directory in directories)
         {
@@ -81,7 +85,7 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
                     string skillContent = File.ReadAllText(skillMdPath);
                     SkillMessage skillMessage = Parse(skillContent);
 
-                    skills.Add(skillMessage);
+                    _skills.Add(skillMessage);
                 }
             }
             catch (Exception e)
@@ -90,7 +94,7 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
             }
         }
 
-        return [.. skills];
+        return [.. _skills];
     }
 
     public bool ValidateDirectory(string skillPath)

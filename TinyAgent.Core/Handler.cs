@@ -105,7 +105,7 @@ internal sealed class StateHandler(IInputService inputService, IOpenAIProvider o
 
         try
         {
-            result = await skillService.ExecuteSkillAsync(toolInvocationMessage.FileName, toolInvocationMessage.Arguments, cancellationToken);
+            result = await skillService.ExecuteSkillAsync(toolInvocationMessage.Name, toolInvocationMessage.Arguments, cancellationToken);
         }
         catch (Exception e)
         {
