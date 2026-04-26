@@ -40,7 +40,11 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
                     toolCalls[toolUpdate.Index] = toolCall;
                 }
 
-                toolCall.Name.Append(toolUpdate.FunctionName);
+                if (!string.IsNullOrEmpty(toolUpdate.FunctionName) && toolCall.Name.Length == 0)
+                {
+                    toolCall.Name.Append(toolUpdate.FunctionName);
+                }
+
                 toolCall.Args.Append(toolUpdate.FunctionArgumentsUpdate);
             }
 

@@ -177,6 +177,116 @@ public class OpenAIProviderTests
     }
 
     [Fact]
+    public async Task StreamPromptAsync_When_DeveloperAndToolHistoryIsProvided_Should_Map_Roles_Correctly()
+    {
+        // Arrange.
+        IReadOnlyList<HistoryEntry> history = [
+            new HistoryEntry(HistoryEntryRole.Developer, "developer instructions"),
+            new HistoryEntry(HistoryEntryRole.ToolResult, "tool result text"),
+            new HistoryEntry(HistoryEntryRole.ToolError, "tool error text")
+        ];
+
+        List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
+        List<ChatMessage>? capturedMessages = null;
+
+        Mock<ChatClient> mockClient = new();
+        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
+            .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
+            .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
+
+        Mock<IHistoryConsumer> historyConsumerMock = new();
+        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
+
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
+        string prompt = "what's next?";
+
+        // Act.
+        await provider.StreamPromptAsync(prompt, CancellationToken.None).ToListAsync(CancellationToken.None);
+
+        // Assert.
+        Assert.NotNull(capturedMessages);
+        Assert.Equal(4, capturedMessages!.Count);
+        Assert.IsType<SystemChatMessage>(capturedMessages[0]);
+        Assert.IsType<AssistantChatMessage>(capturedMessages[1]);
+        Assert.IsType<AssistantChatMessage>(capturedMessages[2]);
+        Assert.IsType<UserChatMessage>(capturedMessages[3]);
+        Assert.Equal("developer instructions", ((SystemChatMessage)capturedMessages[0]).Content[0].Text);
+        Assert.Equal("tool result text", ((AssistantChatMessage)capturedMessages[1]).Content[0].Text);
+        Assert.Equal("tool error text", ((AssistantChatMessage)capturedMessages[2]).Content[0].Text);
+        Assert.Equal(prompt, ((UserChatMessage)capturedMessages[3]).Content[0].Text);
+    }
+
+    [Fact]
+    public async Task StreamPromptAsync_When_LastHistoryUserPromptMatchesPrompt_Should_Not_Duplicate_Prompt()
+    {
+        // Arrange.
+        IReadOnlyList<HistoryEntry> history = [
+            new HistoryEntry(HistoryEntryRole.User, "same prompt")
+        ];
+
+        List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
+        List<ChatMessage>? capturedMessages = null;
+
+        Mock<ChatClient> mockClient = new();
+        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
+            .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
+            .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
+
+        Mock<IHistoryConsumer> historyConsumerMock = new();
+        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
+
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
+
+        // Act.
+        await provider.StreamPromptAsync("same prompt", CancellationToken.None).ToListAsync(CancellationToken.None);
+
+        // Assert.
+        Assert.NotNull(capturedMessages);
+        Assert.Single(capturedMessages!);
+        Assert.IsType<UserChatMessage>(capturedMessages![0]);
+        Assert.Equal("same prompt", ((UserChatMessage)capturedMessages[0]).Content[0].Text);
+    }
+
+#pragma warning disable OPENAI001
+    [Fact]
+    public async Task StreamPromptAsync_When_ToolCallName_Is_Omitted_In_Subsequent_Chunks_Should_Assemble_Once()
+    {
+        // Arrange.
+        Mock<IHistoryConsumer> historyConsumerMock = new();
+        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+
+        List<StreamingChatCompletionUpdate> updates = [
+            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
+                toolCallUpdates: [
+                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
+                        index: 0,
+                        functionName: _fixture.Create<string>(),
+                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>()))
+                ]
+            ),
+            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
+                toolCallUpdates: [
+                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
+                        index: 0,
+                        functionName: string.Empty,
+                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>()))
+                ],
+                finishReason: ChatFinishReason.ToolCalls
+            )
+        ];
+
+        // Act.
+        List<IMessage> messages = await CollectProviderMessagesAsync(updates, historyConsumerMock.Object);
+
+        // Assert.
+        Assert.Single(messages);
+        OpenAIToolCallMessage toolCallMessage = Assert.IsType<OpenAIToolCallMessage>(messages[0]);
+        Assert.NotEmpty(toolCallMessage.ToolName);
+        Assert.NotEmpty(toolCallMessage.Arguments);
+    }
+#pragma warning restore OPENAI001
+
+    [Fact]
     public async Task StreamPromptAsync_When_Receiving_Tool_Calls_Should_Yield_ToolCallReceivedMessage()
     {
         // Arrange.
@@ -192,11 +302,11 @@ public class OpenAIProviderTests
         Assert.Equal(updates.SelectMany(item => item.ToolCallUpdates.Select(update => update.Index)).Distinct().Count(), messages.Count);
 
         OpenAIToolCallMessage firstToolCallReceivedMessage = Assert.IsType<OpenAIToolCallMessage>(messages[0]);
-        Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionName}{updates[1].ToolCallUpdates[0].FunctionName}", firstToolCallReceivedMessage.ToolName);
+        Assert.Equal(updates[0].ToolCallUpdates[0].FunctionName, firstToolCallReceivedMessage.ToolName);
         Assert.Equal($"{updates[0].ToolCallUpdates[0].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[0].FunctionArgumentsUpdate}", firstToolCallReceivedMessage.Arguments);
 
         OpenAIToolCallMessage secondToolCallReceivedMessage = Assert.IsType<OpenAIToolCallMessage>(messages[1]);
-        Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionName}{updates[1].ToolCallUpdates[1].FunctionName}", secondToolCallReceivedMessage.ToolName);
+        Assert.Equal(updates[0].ToolCallUpdates[1].FunctionName, secondToolCallReceivedMessage.ToolName);
         Assert.Equal($"{updates[0].ToolCallUpdates[1].FunctionArgumentsUpdate}{updates[1].ToolCallUpdates[1].FunctionArgumentsUpdate}", secondToolCallReceivedMessage.Arguments);
     }
 

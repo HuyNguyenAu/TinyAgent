@@ -89,4 +89,36 @@ public class AgentOrchestratorTests
         mockAgent.Verify(agent => agent.Trigger(It.IsAny<IMessage>()), Times.Never);
         mockHandler.Verify(handler => handler.HandleAsync(It.IsAny<State>(), It.IsAny<IMessage>(), It.IsAny<CancellationToken>()), Times.Never);
     }
+
+    [Fact]
+    public async Task AgentOrchestrator_RunAsync_When_Cancellation_Is_Requested_During_Handler_Enumeration_Should_Stop_Gracefully()
+    {
+        // Arrange.
+        Mock<IAgent> mockAgent = new();
+        mockAgent.Setup(agent => agent.CurrentState).Returns(State.Idle);
+
+        static async IAsyncEnumerable<IMessage> GetMessages([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            yield return new Mock<IMessage>().Object;
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+
+        Mock<IStateHandler> mockHandler = new();
+        mockHandler.Setup(handler => handler.HandleAsync(State.Idle, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()))
+            .Returns((State state, IMessage message, CancellationToken cancellationToken) => GetMessages(cancellationToken));
+
+        Mock<ILogger<AgentRunner>> loggerMock = new();
+
+        using CancellationTokenSource cancellationTokenSource = new();
+        cancellationTokenSource.CancelAfter(TimeSpan.FromMilliseconds(50));
+
+        AgentRunner orchestrator = new(mockAgent.Object, mockHandler.Object, loggerMock.Object);
+
+        // Act.
+        await orchestrator.RunAsync(cancellationTokenSource.Token);
+
+        // Assert.
+        mockAgent.Verify(agent => agent.Trigger(It.IsAny<IMessage>()), Times.Once);
+        mockHandler.Verify(handler => handler.HandleAsync(State.Idle, It.IsAny<IMessage>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
 }

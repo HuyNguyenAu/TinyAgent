@@ -28,19 +28,26 @@ internal class AgentRunner(IAgent agent, IStateHandler handler, ILogger<AgentRun
                 break;
             }
 
-            await foreach (IMessage nextMessage in handler.HandleAsync(currentState, lastMessage, cancellationToken).WithCancellation(cancellationToken))
+            try
             {
-                if (logger.IsEnabled(LogLevel.Debug))
+                await foreach (IMessage nextMessage in handler.HandleAsync(currentState, lastMessage, cancellationToken).WithCancellation(cancellationToken))
                 {
-                    logger.LogDebug(
-                        "Received message of type {MessageType} in state {State}",
-                        nextMessage.GetType().Name,
-                        currentState
-                    );
-                }
+                    if (logger.IsEnabled(LogLevel.Debug))
+                    {
+                        logger.LogDebug(
+                            "Received message of type {MessageType} in state {State}",
+                            nextMessage.GetType().Name,
+                            currentState
+                        );
+                    }
 
-                agent.Trigger(nextMessage);
-                lastMessage = nextMessage;
+                    agent.Trigger(nextMessage);
+                    lastMessage = nextMessage;
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                break;
             }
         }
     }

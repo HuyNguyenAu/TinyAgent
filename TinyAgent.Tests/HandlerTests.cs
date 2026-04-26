@@ -294,6 +294,54 @@ public class HandlerTests
         messagePublisherMock.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task HandleAsync_When_GenerateState_Receives_UnsupportedStreamMessage_Should_Throw_UnsupportedStreamMessageException()
+    {
+        // Arrange.
+        PromptRequestMessage promptMessage = new(Content: _fixture.Create<string>());
+        IMessage[] expectedMessages = [new Mock<IMessage>().Object];
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+        openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(expectedMessages.ToAsyncEnumerable());
+
+        Mock<ISkillService> skillServiceMock = new();
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<StateHandler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act & Assert.
+        await Assert.ThrowsAsync<UnsupportedStreamMessageException>(async () => await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken));
+        messagePublisherMock.VerifyNoOtherCalls();
+    }
+
+    #endregion
+
+    #region Unsupported State
+
+    [Fact]
+    public async Task HandleAsync_When_State_Is_Unsupported_Should_Throw_UnsupportedStateException()
+    {
+        // Arrange.
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+        Mock<ISkillService> skillServiceMock = new();
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<StateHandler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act & Assert.
+        await Assert.ThrowsAsync<UnsupportedStateException>(async () => await handler.HandleAsync((State)999, new InitialMessage(), cancellationToken).ToArrayAsync(cancellationToken));
+        openAIProviderMock.VerifyNoOtherCalls();
+        inputProviderMock.VerifyNoOtherCalls();
+        messagePublisherMock.VerifyNoOtherCalls();
+    }
+
     #endregion
 
     #region InvokeTool State
@@ -358,6 +406,38 @@ public class HandlerTests
         Assert.Single(messages);
         Assert.IsType<ToolInvocationErrorMessage>(messages[0]);
         Assert.Equal($"Error executing skill: {errorReason}", ((ToolInvocationErrorMessage)messages[0]).Reason);
+
+        inputProviderMock.VerifyNoOtherCalls();
+        openAIProviderMock.VerifyNoOtherCalls();
+        messagePublisherMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task HandleAsync_When_InvokeToolState_Throws_GenericException_Should_Return_ToolInvocationErrorMessage()
+    {
+        // Arrange.
+        ToolInvocationMessage toolInvocationMessage = new(_fixture.Create<string>(), _fixture.Create<string>());
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+
+        Mock<ISkillService> skillServiceMock = new();
+        skillServiceMock.Setup(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new Exception("generic failure"));
+
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<StateHandler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] messages = await handler.HandleAsync(State.InvokeTool, toolInvocationMessage, cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        Assert.Single(messages);
+        Assert.IsType<ToolInvocationErrorMessage>(messages[0]);
+        Assert.Equal("Error executing skill: generic failure", ((ToolInvocationErrorMessage)messages[0]).Reason);
 
         inputProviderMock.VerifyNoOtherCalls();
         openAIProviderMock.VerifyNoOtherCalls();
