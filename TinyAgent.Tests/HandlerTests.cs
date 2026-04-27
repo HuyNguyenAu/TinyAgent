@@ -444,5 +444,38 @@ public class HandlerTests
         messagePublisherMock.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task HandleAsync_When_InvokeToolState_RegisteredSkillWithoutArguments_Should_Return_SkillInfo()
+    {
+        // Arrange.
+        SkillMessage skill = new("read-file", "Read a file.", null, null, null, "# Read File Skill\nUse this skill to read a file content.");
+        ToolInvocationMessage toolInvocationMessage = new(skill.Name, string.Empty);
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+
+        Mock<ISkillService> skillServiceMock = new();
+        skillServiceMock.Setup(service => service.GetSkill(skill.Name)).Returns(skill);
+
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<StateHandler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] messages = await handler.HandleAsync(State.InvokeTool, toolInvocationMessage, cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        Assert.Single(messages);
+        Assert.IsType<ToolInvocationResultMessage>(messages[0]);
+        Assert.Equal(skill.Body, ((ToolInvocationResultMessage)messages[0]).Content);
+
+        skillServiceMock.Verify(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
+        inputProviderMock.VerifyNoOtherCalls();
+        openAIProviderMock.VerifyNoOtherCalls();
+        messagePublisherMock.VerifyNoOtherCalls();
+    }
+
     #endregion
 }

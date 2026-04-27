@@ -32,8 +32,9 @@ public interface ISkillService
 {
     Task<string> ExecuteSkillAsync(string name, string arguments, CancellationToken cancellationToken);
     SkillMessage[] DetectSkills();
+    SkillMessage? GetSkill(string name);
     bool ValidateDirectory(string skillPath);
-    SkillMessage Parse(string content);
+    SkillMessage Parse(string content, string parentFolderName);
 }
 
 internal sealed partial class SkillService(string skillsPath, IProcessRunner processRunner) : ISkillService
@@ -69,6 +70,11 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
         return result.Output;
     }
 
+    public SkillMessage? GetSkill(string name)
+    {
+        return _skills.FirstOrDefault(skill => skill.Name == name);
+    }
+
     public SkillMessage[] DetectSkills()
     {
         string[] directories = Directory.GetDirectories(skillsPath);
@@ -83,7 +89,8 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
                 {
                     string skillMdPath = Path.Combine(directory, "SKILL.md");
                     string skillContent = File.ReadAllText(skillMdPath);
-                    SkillMessage skillMessage = Parse(skillContent);
+                    DirectoryInfo directoryInfo = new(directory);
+                    SkillMessage skillMessage = Parse(skillContent, directoryInfo.Name);
 
                     _skills.Add(skillMessage);
                 }
@@ -128,7 +135,7 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
         return true;
     }
 
-    public SkillMessage Parse(string content)
+    public SkillMessage Parse(string content, string parentFolderName)
     {
         Match skillMatch = SkillRegex().Match(content);
         string frontmatter = skillMatch.Groups[1].Value.ReplaceLineEndings("\n").Trim();
@@ -150,6 +157,11 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
         if (string.IsNullOrWhiteSpace(skillMessage.Name) || !SkillNameValidationRegex().IsMatch(skillMessage.Name))
         {
             throw new SkillParseException($"Invalid skill name '{skillMessage.Name}'. Skill names must be 1-64 characters long, lowercase alphanumeric or hyphens, cannot start or end with a hyphen, and cannot contain consecutive hyphens.");
+        }
+
+        if (skillMessage.Name != parentFolderName)
+        {
+            throw new SkillParseException($"Skill name '{skillMessage.Name}' does not match the name of its parent folder '{parentFolderName}'.");
         }
 
         if (string.IsNullOrWhiteSpace(skillMessage.Description) || skillMessage.Description.Length > 1024)

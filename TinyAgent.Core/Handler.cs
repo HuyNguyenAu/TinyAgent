@@ -105,7 +105,22 @@ internal sealed class StateHandler(IInputService inputService, IOpenAIProvider o
 
         try
         {
-            result = await skillService.ExecuteSkillAsync(toolInvocationMessage.Name, toolInvocationMessage.Arguments, cancellationToken);
+            if (string.IsNullOrWhiteSpace(toolInvocationMessage.Arguments))
+            {
+                SkillMessage? skill = skillService.GetSkill(toolInvocationMessage.Name);
+
+                if (skill is null)
+                {
+                    result = $"Skill '{toolInvocationMessage.Name}' not found.";
+                    yield break;
+                }
+
+                result = skill.Body ?? string.Empty;
+            }
+            else
+            {
+                result = await skillService.ExecuteSkillAsync(toolInvocationMessage.Name, toolInvocationMessage.Arguments, cancellationToken);
+            }
         }
         catch (Exception e)
         {

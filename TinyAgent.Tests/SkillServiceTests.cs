@@ -92,6 +92,39 @@ public class SkillServiceTests
     }
 
     [Fact]
+    public void GetSkill_When_SkillExists_Should_Return_SkillMessage()
+    {
+        // Arrange.
+        string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "skills");
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillService skillService = new(testDir, mockProcessRunner.Object);
+        skillService.DetectSkills(); // Not ideal, but ensures skills are loaded for the test.
+
+        // Act.
+        SkillMessage? skill = skillService.GetSkill("goodskill");
+
+        // Assert.
+        Assert.NotNull(skill);
+        Assert.Equal("goodskill", skill!.Name);
+        Assert.Equal("# Good Skill\nThis is an example of a well-formed skill file that includes all required fields (name, description) and optional fields (license, compatibility, body, metadata). It serves as a reference for how to structure skill files correctly.", skill.Body);
+    }
+
+    [Fact]
+    public void GetSkill_When_SkillDoesNotExist_Should_Return_Null()
+    {
+        // Arrange.
+        string testDir = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "skills");
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillService skillService = new(testDir, mockProcessRunner.Object);
+
+        // Act.
+        SkillMessage? skill = skillService.GetSkill("nonexistentskill");
+
+        // Assert.
+        Assert.Null(skill);
+    }
+
+    [Fact]
     public void DetectSkills_When_Skills_Are_Valid_Should_Return_SkillMessages()
     {
         // Arrange.
@@ -126,7 +159,7 @@ public class SkillServiceTests
     }
 
     [Theory]
-    [InlineData("data/skills/good_skill")]
+    [InlineData("data/skills/goodskill")]
     [InlineData("data/missing_assets")]
     [InlineData("data/missing_references")]
     [InlineData("data/missing_scripts")]
@@ -171,12 +204,12 @@ public class SkillServiceTests
         SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
 
         // Act.
-        SkillMessage result = skillService.Parse(skillContent);
+        SkillMessage result = skillService.Parse(skillContent, "data");
 
         // Assert.
         AssertSkillMessage(
             result,
-            "pdf-processing",
+            "data",
             "Extract PDF text, fill forms, merge files. Use when handling PDFs.",
             "MIT",
             new Dictionary<string, string>
@@ -196,12 +229,12 @@ public class SkillServiceTests
         Mock<IProcessRunner> mockProcessRunner = new();
         SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
         // Act.
-        SkillMessage result = skillService.Parse(skillContent);
+        SkillMessage result = skillService.Parse(skillContent, "data");
 
         // Assert.
         AssertSkillMessage(
             result,
-            "pdf-processing",
+            "data",
             "Extract PDF text, fill forms, merge files. Use when handling PDFs.",
             license: null,
             metadata: null,
@@ -220,7 +253,7 @@ public class SkillServiceTests
         SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
 
         // Act & Assert.
-        Assert.Throws<SkillParseException>(() => skillService.Parse(skillContent));
+        Assert.Throws<SkillParseException>(() => skillService.Parse(skillContent, "data"));
     }
 
     [Theory]
@@ -236,10 +269,10 @@ public class SkillServiceTests
         SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
 
         // Act.
-        SkillMessage result = skillService.Parse(skillContent);
+        SkillMessage result = skillService.Parse(skillContent, "data");
 
         // Assert.
-        Assert.Equal("pdf-processing", result.Name);
+        Assert.Equal("data", result.Name);
         Assert.Equal("Extract PDF text, fill forms, merge files. Use when handling PDFs.", result.Description);
 
         if (relativePath.Contains("MISSING_LICENSE"))
