@@ -112,10 +112,12 @@ internal sealed class StateHandler(IInputService inputService, IOpenAIProvider o
                 if (skill is null)
                 {
                     result = $"Skill '{toolInvocationMessage.Name}' not found.";
-                    yield break;
+                }
+                else
+                {
+                    result = skill.Body ?? string.Empty;
                 }
 
-                result = skill.Body ?? string.Empty;
             }
             else
             {

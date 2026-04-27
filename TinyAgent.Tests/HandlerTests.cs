@@ -477,5 +477,38 @@ public class HandlerTests
         messagePublisherMock.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task HandleAsync_When_InvokeToolState_SkillNotFound_Should_Return_ToolInvocationResultMessageWithNotFoundReason()
+    {
+        // Arrange.
+        string skillName = _fixture.Create<string>();
+        ToolInvocationMessage toolInvocationMessage = new(skillName, string.Empty);
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+
+        Mock<ISkillService> skillServiceMock = new();
+        skillServiceMock.Setup(service => service.GetSkill(It.IsAny<string>())).Returns(null as SkillMessage);
+
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<StateHandler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] messages = await handler.HandleAsync(State.InvokeTool, toolInvocationMessage, cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        Assert.Single(messages);
+        Assert.IsType<ToolInvocationResultMessage>(messages[0]);
+        Assert.Equal($"Skill '{skillName}' not found.", ((ToolInvocationResultMessage)messages[0]).Content);
+
+        skillServiceMock.Verify(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
+        inputProviderMock.VerifyNoOtherCalls();
+        openAIProviderMock.VerifyNoOtherCalls();
+        messagePublisherMock.VerifyNoOtherCalls();
+    }
+
     #endregion
 }
