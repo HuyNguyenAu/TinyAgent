@@ -334,7 +334,7 @@ public class OpenAIProviderTests
     }
 
     [Fact]
-    public async Task StreamPromptAsync_Should_Invoke_GetSystemPrompt_For_Each_Call()
+    public async Task StreamPromptAsync_When_Called_Twice_Should_Invoke_GetSystemPrompt_For_Each_Call()
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();

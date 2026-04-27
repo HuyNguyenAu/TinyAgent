@@ -7,7 +7,7 @@ namespace TinyAgent.Tests;
 public class SystemPromptServiceTests
 {
     [Fact]
-    public void GetSystemPrompt_WhenSkillsAreDetected_ReturnsPromptWithSkillDetails()
+    public void GetSystemPrompt_When_SkillsAreDetected_Should_ReturnStructuredPromptWithSkillDetails()
     {
         // Arrange.
         SkillMessage[] detectedSkills = new[]
@@ -41,20 +41,24 @@ public class SystemPromptServiceTests
         string prompt = promptService.GetSystemPrompt();
 
         // Assert.
-        Assert.Contains("You are a helpful assistant with access to the following skills:", prompt);
-        Assert.Contains("- goodskill: A good skill for testing.", prompt);
-        Assert.Contains("- minskill: A minimal skill.", prompt);
-        Assert.Contains("Compatibility: net10.0", prompt);
-        Assert.Contains("License: MIT", prompt);
-        Assert.Contains("Metadata:", prompt);
-        Assert.Contains("- author: example", prompt);
-        Assert.Contains("Description:", prompt);
+        Assert.Contains("You are an expert coding assistant operating inside pi, a coding agent harness.", prompt);
+        Assert.Contains("The following skills provide specialized instructions for specific tasks.", prompt);
+        Assert.Contains("<available_skills>", prompt);
+        Assert.Contains("</available_skills>", prompt);
+        Assert.Contains("    <name>goodskill</name>", prompt);
+        Assert.Contains("    <description>A good skill for testing.</description>", prompt);
+        Assert.Contains("    <location>skills/goodskill/SKILL.md</location>", prompt);
+        Assert.Contains("    <name>minskill</name>", prompt);
+        Assert.Contains("    <description>A minimal skill.</description>", prompt);
+        Assert.Contains("    <location>skills/minskill/SKILL.md</location>", prompt);
+        Assert.Contains("Current date:", prompt);
+        Assert.Contains("Current working directory:", prompt);
 
         mockSkillService.Verify(service => service.DetectSkills(), Times.Once);
     }
 
     [Fact]
-    public void GetSystemPrompt_WhenNoSkillsDetected_ReturnsFallbackMessage()
+    public void GetSystemPrompt_When_NoSkillsDetected_Should_ReturnEmptyAvailableSkillsSection()
     {
         // Arrange.
         Mock<ISkillService> mockSkillService = new();
@@ -66,7 +70,11 @@ public class SystemPromptServiceTests
         string prompt = promptService.GetSystemPrompt();
 
         // Assert.
-        Assert.Equal("No skills were detected. The assistant should continue with its normal behavior without tool-based skill assistance.", prompt);
+        Assert.Contains("<available_skills>", prompt);
+        Assert.Contains("</available_skills>", prompt);
+        Assert.DoesNotContain("<skill>", prompt);
+        Assert.Contains("Current date:", prompt);
+        Assert.Contains("Current working directory:", prompt);
         mockSkillService.Verify(service => service.DetectSkills(), Times.Once);
     }
 }
