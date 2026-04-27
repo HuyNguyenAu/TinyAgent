@@ -20,7 +20,15 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
     public async IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         IReadOnlyList<ChatMessage> chatMessages = ChatHistoryBuilder.Build(historyConsumer.GetHistory(), prompt, systemPromptService.GetSystemPrompt());
-        AsyncCollectionResult<StreamingChatCompletionUpdate> updates = client.CompleteChatStreamingAsync(chatMessages, cancellationToken: cancellationToken);
+        IReadOnlyList<ChatTool> tools = SkillToolMapper.BuildTools(systemPromptService.GetAvailableSkills());
+        ChatCompletionOptions options =  new();
+
+        foreach (ChatTool tool in tools)
+        {
+            options.Tools.Add(tool);
+        }
+
+        AsyncCollectionResult<StreamingChatCompletionUpdate> updates = client.CompleteChatStreamingAsync(chatMessages, options, cancellationToken: cancellationToken);
         Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls = [];
 
         await foreach (StreamingChatCompletionUpdate update in updates)

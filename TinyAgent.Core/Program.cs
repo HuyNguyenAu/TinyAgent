@@ -16,8 +16,7 @@ class Program
         messagePublisher.Register(new ConsoleConsumer());
         messagePublisher.Register(historyConsumer);
 
-        string rootFolder = AppDomain.CurrentDomain.BaseDirectory;
-        string skillsFolder = Path.Combine(rootFolder, "TinyAgent.Skills");
+        string skillsFolder = "C:\\Users\\Kaze\\source\\repos\\TinyAgent\\TinyAgent.Skills";
 
         ProcessRunner processRunner = new();
         SkillValidator skillValidator = new();

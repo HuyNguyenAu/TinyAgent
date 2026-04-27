@@ -254,6 +254,50 @@ public class OpenAIProviderTests
     }
 
     [Fact]
+    public async Task StreamPromptAsync_When_SkillsAreDetected_Should_Register_Skills_As_OpenAI_Tools()
+    {
+        // Arrange.
+        IReadOnlyList<HistoryEntry> history = [];
+
+        Mock<IHistoryConsumer> historyConsumerMock = new();
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
+
+        ChatCompletionOptions? capturedOptions = null;
+
+        Mock<ChatClient> mockClient = new();
+        _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), It.IsAny<ChatCompletionOptions?>(), It.IsAny<CancellationToken>()))
+            .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((_, options, _) => capturedOptions = options)
+            .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop)]));
+
+        Mock<ISystemPromptService> systemPromptServiceMock = new();
+        _ = systemPromptServiceMock.Setup(service => service.GetSystemPrompt()).Returns("system prompt");
+        _ = systemPromptServiceMock.Setup(service => service.GetAvailableSkills()).Returns([
+            new SkillMessage("read-file", "Read a file.", "path/to/skill", null, null, null, null),
+            new SkillMessage("search", "Search files.", "path/to/skill", null, null, null, null)
+        ]);
+
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, systemPromptServiceMock.Object);
+
+        // Act.
+        _ = await provider.StreamPromptAsync("what's next?", CancellationToken.None).ToListAsync(CancellationToken.None);
+
+        // Assert.
+        Assert.NotNull(capturedOptions);
+        Assert.NotNull(capturedOptions!.Tools);
+        Assert.Collection(capturedOptions.Tools,
+            tool =>
+            {
+                Assert.Equal("read-file", tool.FunctionName);
+                Assert.Equal("Read a file.", tool.FunctionDescription);
+            },
+            tool =>
+            {
+                Assert.Equal("search", tool.FunctionName);
+                Assert.Equal("Search files.", tool.FunctionDescription);
+            });
+    }
+
+    [Fact]
     public async Task StreamPromptAsync_When_SystemHistoryIsProvided_Should_Ignore_SystemHistoryEntries()
     {
         // Arrange.

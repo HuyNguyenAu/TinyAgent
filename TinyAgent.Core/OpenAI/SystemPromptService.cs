@@ -3,6 +3,7 @@ namespace TinyAgent.Core.OpenAI;
 public interface ISystemPromptService
 {
     string GetSystemPrompt();
+    SkillMessage[] GetAvailableSkills();
 }
 
 internal sealed class SystemPromptService(ISkillCatalog skillCatalog) : ISystemPromptService
@@ -43,4 +44,6 @@ internal sealed class SystemPromptService(ISkillCatalog skillCatalog) : ISystemP
             $"Current working directory: {Directory.GetCurrentDirectory()}"
         ]));
     }
+
+    public SkillMessage[] GetAvailableSkills() => _skills;
 }
