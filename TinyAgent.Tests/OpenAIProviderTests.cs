@@ -2,7 +2,6 @@
 using Moq;
 using OpenAI.Chat;
 using System.ClientModel;
-using TinyAgent.Core;
 using Xunit;
 
 namespace TinyAgent.Tests;

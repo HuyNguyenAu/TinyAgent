@@ -1,5 +1,4 @@
 using AutoFixture;
-using TinyAgent.Core;
 using Xunit;
 
 namespace TinyAgent.Tests;

@@ -1,7 +1,6 @@
-using TinyAgent.Core;
 using Xunit;
 
-namespace TinyAgent.Tests;
+namespace TinyAgent.Tests.SkillTests;
 
 public class ReadFileScriptTests
 {
