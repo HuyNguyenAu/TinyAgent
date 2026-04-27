@@ -94,8 +94,6 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
         {
             ChatMessage? chatMessage = entry.Role switch
             {
-                HistoryEntryRole.System => new SystemChatMessage(entry.Content),
-                HistoryEntryRole.Developer => new SystemChatMessage(entry.Content),
                 HistoryEntryRole.User => new UserChatMessage(entry.Content),
                 HistoryEntryRole.Assistant => new AssistantChatMessage(entry.Content),
                 HistoryEntryRole.ToolCall when entry.ToolName is not null => new ToolChatMessage(entry.ToolName, entry.ToolArguments ?? entry.Content),
