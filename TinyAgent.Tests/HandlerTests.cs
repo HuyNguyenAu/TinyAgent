@@ -448,7 +448,7 @@ public class HandlerTests
     public async Task HandleAsync_When_InvokeToolState_RegisteredSkillWithoutArguments_Should_Return_SkillInfo()
     {
         // Arrange.
-        SkillMessage skill = new("read-file", "Read a file.", null, null, null, "# Read File Skill\nUse this skill to read a file content.");
+        SkillMessage skill = new("read-file", "Read a file.", Path.Combine("skills", "read-file", "SKILL.md"), null, null, null, "# Read File Skill\nUse this skill to read a file content.");
         ToolInvocationMessage toolInvocationMessage = new(skill.Name, string.Empty);
 
         Mock<IInputService> inputProviderMock = new();

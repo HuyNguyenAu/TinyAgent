@@ -106,6 +106,7 @@ public class SkillServiceTests
         // Assert.
         Assert.NotNull(skill);
         Assert.Equal("goodskill", skill.Name);
+        Assert.Equal(Path.Combine(testDir, "goodskill", "SKILL.md"), skill.Location);
         Assert.Equal("# Good Skill\nThis is an example of a well-formed skill file that includes all required fields (name, description) and optional fields (license, compatibility, body, metadata). It serves as a reference for how to structure skill files correctly.", skill.Body);
     }
 
@@ -138,10 +139,15 @@ public class SkillServiceTests
 
         // Assert.
         Assert.Equal(2, skills.Length);
+
+        string goodSkillLocation = Path.Combine(testDir, "goodskill", "SKILL.md");
+        string minSkillLocation = Path.Combine(testDir, "minskill", "SKILL.md");
+
         AssertSkillMessage(
             skills[0],
             "goodskill",
             "Example of a well-formed skill file with all required and optional fields properly filled out.",
+            goodSkillLocation,
             "MIT",
             new Dictionary<string, string>
             {
@@ -153,6 +159,7 @@ public class SkillServiceTests
             skills[1],
             "minskill",
             "Example of a minimal skill file with only the required fields.",
+            minSkillLocation,
             license: null,
             metadata: null,
             body: null);
@@ -198,19 +205,21 @@ public class SkillServiceTests
     public void Parse_When_Skill_File_Is_Valid_Should_Return_SkillMessage()
     {
         // Arrange.
+        string skillPath = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "SKILL.md");
         string skillContent = ReadSkill("data/SKILL.md");
         
         Mock<IProcessRunner> mockProcessRunner = new();
         SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
 
         // Act.
-        SkillMessage result = skillService.Parse(skillContent, "data");
+        SkillMessage result = skillService.Parse(skillContent, "data", skillPath);
 
         // Assert.
         AssertSkillMessage(
             result,
             "data",
             "Extract PDF text, fill forms, merge files. Use when handling PDFs.",
+            skillPath,
             "MIT",
             new Dictionary<string, string>
             {
@@ -224,18 +233,20 @@ public class SkillServiceTests
     public void Parse_When_Minimal_Skill_File_Is_Provided_Should_Return_Partial_SkillMessage()
     {
         // Arrange.
+        string skillPath = Path.Combine(TestPathHelper.GetProjectRoot(), "data", "MIN_SKILL.md");
         string skillContent = ReadSkill("data/MIN_SKILL.md");
         
         Mock<IProcessRunner> mockProcessRunner = new();
         SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
         // Act.
-        SkillMessage result = skillService.Parse(skillContent, "data");
+        SkillMessage result = skillService.Parse(skillContent, "data", skillPath);
 
         // Assert.
         AssertSkillMessage(
             result,
             "data",
             "Extract PDF text, fill forms, merge files. Use when handling PDFs.",
+            skillPath,
             license: null,
             metadata: null,
             body: null);
@@ -248,12 +259,13 @@ public class SkillServiceTests
     {
         // Arrange.
         string skillContent = ReadSkill(relativePath);
+        string skillPath = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
         
         Mock<IProcessRunner> mockProcessRunner = new();
         SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
 
         // Act & Assert.
-        Assert.Throws<SkillParseException>(() => skillService.Parse(skillContent, "data"));
+        Assert.Throws<SkillParseException>(() => skillService.Parse(skillContent, "data", skillPath));
     }
 
     [Theory]
@@ -264,16 +276,18 @@ public class SkillServiceTests
     {
         // Arrange.
         string skillContent = ReadSkill(relativePath);
+        string skillPath = Path.Combine(TestPathHelper.GetProjectRoot(), relativePath);
         
         Mock<IProcessRunner> mockProcessRunner = new();
         SkillService skillService = new(_fixture.Create<string>(), mockProcessRunner.Object);
 
         // Act.
-        SkillMessage result = skillService.Parse(skillContent, "data");
+        SkillMessage result = skillService.Parse(skillContent, "data", skillPath);
 
         // Assert.
         Assert.Equal("data", result.Name);
         Assert.Equal("Extract PDF text, fill forms, merge files. Use when handling PDFs.", result.Description);
+        Assert.Equal(skillPath, result.Location);
 
         if (relativePath.Contains("MISSING_LICENSE"))
         {
@@ -307,6 +321,7 @@ public class SkillServiceTests
         SkillMessage actual,
         string name,
         string description,
+        string location,
         string? license,
         Dictionary<string, string>? metadata,
         string? body)
@@ -314,6 +329,7 @@ public class SkillServiceTests
         Assert.NotNull(actual);
         Assert.Equal(name, actual.Name);
         Assert.Equal(description, actual.Description);
+        Assert.Equal(location, actual.Location);
         Assert.Equal(license, actual.License);
         Assert.Equal(body, actual.Body);
 

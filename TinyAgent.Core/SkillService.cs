@@ -8,13 +8,14 @@ namespace TinyAgent.Core;
 public record SkillMessage(
     string Name,
     string Description,
+    string Location,
     string? License,
     string? Compatibility,
     Dictionary<string, string>? Metadata,
     string? Body
 ) : IMessage
 {
-    public SkillMessage() : this(default!, default!, null, null, null, null) { }
+    public SkillMessage() : this(default!, default!, default!, null, null, null, null) { }
 }
 
 #endregion
@@ -34,7 +35,7 @@ public interface ISkillService
     SkillMessage[] DetectSkills();
     SkillMessage? GetSkill(string name);
     bool ValidateDirectory(string skillPath);
-    SkillMessage Parse(string content, string parentFolderName);
+    SkillMessage Parse(string content, string parentFolderName, string skillFilePath);
 }
 
 internal sealed partial class SkillService(string skillsPath, IProcessRunner processRunner) : ISkillService
@@ -90,7 +91,7 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
                     string skillMdPath = Path.Combine(directory, "SKILL.md");
                     string skillContent = File.ReadAllText(skillMdPath);
                     DirectoryInfo directoryInfo = new(directory);
-                    SkillMessage skillMessage = Parse(skillContent, directoryInfo.Name);
+                    SkillMessage skillMessage = Parse(skillContent, directoryInfo.Name, skillMdPath);
 
                     _skills.Add(skillMessage);
                 }
@@ -135,7 +136,7 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
         return true;
     }
 
-    public SkillMessage Parse(string content, string parentFolderName)
+    public SkillMessage Parse(string content, string parentFolderName, string skillFilePath)
     {
         Match skillMatch = SkillRegex().Match(content);
         string frontmatter = skillMatch.Groups[1].Value.ReplaceLineEndings("\n").Trim();
@@ -174,7 +175,7 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
             throw new SkillParseException("Skill compatibility cannot exceed 500 characters.");
         }
 
-        return skillMessage with { Body = body };
+        return skillMessage with { Body = body, Location = skillFilePath };
     }
 
     // Regex breakdown:
