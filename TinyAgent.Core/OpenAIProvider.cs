@@ -83,22 +83,21 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
 
         if (update.FinishReason == ChatFinishReason.ToolCalls)
         {
-            foreach ((StringBuilder Name, StringBuilder Args) in toolCalls.Values)
-            {
-                yield return new OpenAIToolCallMessage(Name.ToString(), Args.ToString());
-            }
-
-            yield break;
+            return toolCalls.Values.Select(toolCall =>
+                new OpenAIToolCallMessage(toolCall.Name.ToString(), toolCall.Args.ToString()) as IMessage);
         }
 
         if (update.FinishReason == ChatFinishReason.Length)
         {
-            yield return new TextLengthLimitReachedMessage(finalContentPart);
+            return [new TextLengthLimitReachedMessage(finalContentPart)];
         }
-        else if (update.FinishReason == ChatFinishReason.Stop)
+
+        if (update.FinishReason == ChatFinishReason.Stop)
         {
-            yield return new FinalAssistantOutputMessage(finalContentPart);
+            return [new FinalAssistantOutputMessage(finalContentPart)];
         }
+
+        return [];
     }
 
     private static IReadOnlyList<ChatMessage> BuildChatMessages(IReadOnlyList<HistoryEntry> history, string prompt, string systemPrompt)

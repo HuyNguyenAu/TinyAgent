@@ -288,21 +288,13 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
 
     private static bool OnlyContainsFiles(string skillPath, string extension, bool mustNotContainExtension)
     {
-        foreach (string entry in Directory.GetFileSystemEntries(skillPath))
+        if (Directory.EnumerateDirectories(skillPath).Any())
         {
-            if (File.GetAttributes(entry).HasFlag(FileAttributes.Directory))
-            {
-                return false;
-            }
-
-            bool matchesExtension = Path.GetExtension(entry).Equals(extension, StringComparison.OrdinalIgnoreCase);
-
-            if ((mustNotContainExtension && matchesExtension) || (!mustNotContainExtension && !matchesExtension))
-            {
-                return false;
-            }
+            return false;
         }
 
-        return true;
+        return Directory
+            .EnumerateFiles(skillPath)
+            .All(file => Path.GetExtension(file).Equals(extension, StringComparison.OrdinalIgnoreCase) != mustNotContainExtension);
     }
 }
