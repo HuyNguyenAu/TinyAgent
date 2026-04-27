@@ -88,12 +88,7 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
             {
                 if (ValidateDirectory(directory))
                 {
-                    string skillMdPath = Path.Combine(directory, "SKILL.md");
-                    string skillContent = File.ReadAllText(skillMdPath);
-                    DirectoryInfo directoryInfo = new(directory);
-                    SkillMessage skillMessage = Parse(skillContent, directoryInfo.Name, skillMdPath);
-
-                    _skills.Add(skillMessage);
+                    _skills.Add(LoadSkill(directory));
                 }
             }
             catch (Exception e)
@@ -105,21 +100,20 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
         return [.. _skills];
     }
 
+    private SkillMessage LoadSkill(string directory)
+    {
+        string skillMdPath = Path.Combine(directory, "SKILL.md");
+        string skillContent = File.ReadAllText(skillMdPath);
+        DirectoryInfo directoryInfo = new(directory);
+        return Parse(skillContent, directoryInfo.Name, skillMdPath);
+    }
+
     public bool ValidateDirectory(string skillPath)
     {
         string[] entries = [.. Directory.EnumerateFileSystemEntries(skillPath)];
 
-        if (entries.Length <= 0 || entries.Length > 4)
-        {
-            throw new SkillDirectoryValidationException("Skill directory must contain between 1 and 4 entries (SKILL.md and up to three subdirectories: scripts, references, assets).");
-        }
-
-        bool hasSkillMd = entries.Count(entry => Path.GetFileName(entry) == "SKILL.md") == 1;
-
-        if (!hasSkillMd)
-        {
-            throw new SkillDirectoryValidationException("Skill directory must contain exactly one SKILL.md file at the root.");
-        }
+        ValidateSkillDirectoryEntryCount(entries);
+        ValidateSkillDirectoryHasRootSkill(entries);
 
         foreach (string entry in entries)
         {
@@ -136,46 +130,89 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
         return true;
     }
 
+    private static void ValidateSkillDirectoryEntryCount(string[] entries)
+    {
+        if (entries.Length <= 0 || entries.Length > 4)
+        {
+            throw new SkillDirectoryValidationException("Skill directory must contain between 1 and 4 entries (SKILL.md and up to three subdirectories: scripts, references, assets).");
+        }
+    }
+
+    private static void ValidateSkillDirectoryHasRootSkill(string[] entries)
+    {
+        bool hasSkillMd = entries.Count(entry => Path.GetFileName(entry) == "SKILL.md") == 1;
+
+        if (!hasSkillMd)
+        {
+            throw new SkillDirectoryValidationException("Skill directory must contain exactly one SKILL.md file at the root.");
+        }
+    }
+
     public SkillMessage Parse(string content, string parentFolderName, string skillFilePath)
     {
-        Match skillMatch = SkillRegex().Match(content);
-        string frontmatter = skillMatch.Groups[1].Value.ReplaceLineEndings("\n").Trim();
-        string? body = skillMatch.Groups[2].Value.ReplaceLineEndings("\n").Trim();
-
-        if (string.IsNullOrEmpty(body))
-        {
-            body = null;
-        }
-
-        if (!skillMatch.Success || string.IsNullOrWhiteSpace(frontmatter))
-        {
-            throw new SkillParseException("Skill file must contain valid Frontmatter.");
-        }
+        (string frontmatter, string? body) = ExtractSkillFileSections(content);
 
         IDeserializer deserializer = new DeserializerBuilder().WithCaseInsensitivePropertyMatching().Build();
         SkillMessage skillMessage = deserializer.Deserialize<SkillMessage>(frontmatter);
 
-        if (string.IsNullOrWhiteSpace(skillMessage.Name) || !SkillNameValidationRegex().IsMatch(skillMessage.Name))
+        ValidateSkillMessage(skillMessage, parentFolderName);
+
+        return skillMessage with { Body = body, Location = skillFilePath };
+    }
+
+    private static (string Frontmatter, string? Body) ExtractSkillFileSections(string content)
+    {
+        Match skillMatch = SkillRegex().Match(content);
+
+        if (!skillMatch.Success)
         {
-            throw new SkillParseException($"Invalid skill name '{skillMessage.Name}'. Skill names must be 1-64 characters long, lowercase alphanumeric or hyphens, cannot start or end with a hyphen, and cannot contain consecutive hyphens.");
+            throw new SkillParseException("Skill file must contain valid Frontmatter.");
         }
 
-        if (skillMessage.Name != parentFolderName)
-        {
-            throw new SkillParseException($"Skill name '{skillMessage.Name}' does not match the name of its parent folder '{parentFolderName}'.");
-        }
+        string frontmatter = skillMatch.Groups[1].Value.ReplaceLineEndings("\n").Trim();
+        string? body = skillMatch.Groups[2].Value.ReplaceLineEndings("\n").Trim();
 
-        if (string.IsNullOrWhiteSpace(skillMessage.Description) || skillMessage.Description.Length > 1024)
+        return (frontmatter, string.IsNullOrEmpty(body) ? null : body);
+    }
+
+    private static void ValidateSkillMessage(SkillMessage skillMessage, string parentFolderName)
+    {
+        ValidateSkillName(skillMessage.Name);
+        ValidateSkillParentFolder(skillMessage.Name, parentFolderName);
+        ValidateSkillDescription(skillMessage.Description);
+        ValidateSkillCompatibility(skillMessage.Compatibility);
+    }
+
+    private static void ValidateSkillName(string? name)
+    {
+        if (string.IsNullOrWhiteSpace(name) || !SkillNameValidationRegex().IsMatch(name))
+        {
+            throw new SkillParseException($"Invalid skill name '{name}'. Skill names must be 1-64 characters long, lowercase alphanumeric or hyphens, cannot start or end with a hyphen, and cannot contain consecutive hyphens.");
+        }
+    }
+
+    private static void ValidateSkillParentFolder(string? name, string parentFolderName)
+    {
+        if (name != parentFolderName)
+        {
+            throw new SkillParseException($"Skill name '{name}' does not match the name of its parent folder '{parentFolderName}'.");
+        }
+    }
+
+    private static void ValidateSkillDescription(string? description)
+    {
+        if (string.IsNullOrWhiteSpace(description) || description.Length > 1024)
         {
             throw new SkillParseException("Skill description cannot be empty or exceed 1024 characters.");
         }
+    }
 
-        if (!string.IsNullOrWhiteSpace(skillMessage.Compatibility) && skillMessage.Compatibility.Length > 500)
+    private static void ValidateSkillCompatibility(string? compatibility)
+    {
+        if (!string.IsNullOrWhiteSpace(compatibility) && compatibility.Length > 500)
         {
             throw new SkillParseException("Skill compatibility cannot exceed 500 characters.");
         }
-
-        return skillMessage with { Body = body, Location = skillFilePath };
     }
 
     // Regex breakdown:

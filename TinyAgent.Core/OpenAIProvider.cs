@@ -35,25 +35,12 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
         {
             foreach (StreamingChatToolCallUpdate toolUpdate in update.ToolCallUpdates)
             {
-                if (!toolCalls.TryGetValue(toolUpdate.Index, out (StringBuilder Name, StringBuilder Args) toolCall))
-                {
-                    toolCall = (new StringBuilder(), new StringBuilder());
-                    toolCalls[toolUpdate.Index] = toolCall;
-                }
-
-                if (!string.IsNullOrEmpty(toolUpdate.FunctionName) && toolCall.Name.Length == 0)
-                {
-                    toolCall.Name.Append(toolUpdate.FunctionName);
-                }
-
-                toolCall.Args.Append(toolUpdate.FunctionArgumentsUpdate);
+                UpdateToolCalls(toolCalls, toolUpdate);
             }
 
-            bool isFinishReasonStopOrLength = update.FinishReason == ChatFinishReason.Length || update.FinishReason == ChatFinishReason.Stop;
-        
             foreach (ChatMessageContentPart part in update.ContentUpdate)
             {
-                if (isFinishReasonStopOrLength && part == update.ContentUpdate.LastOrDefault())
+                if (ShouldSkipFinalContentPart(update, part))
                 {
                     continue;
                 }
@@ -61,23 +48,56 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
                 yield return new AssistantTextChunkMessage(part.Text);
             }
 
-            string finalContentPart = update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty;
+            foreach (IMessage finishMessage in BuildFinishMessages(update, toolCalls))
+            {
+                yield return finishMessage;
+            }
+        }
+    }
 
-            if (update.FinishReason == ChatFinishReason.ToolCalls)
+    private static void UpdateToolCalls(Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls, StreamingChatToolCallUpdate toolUpdate)
+    {
+        if (!toolCalls.TryGetValue(toolUpdate.Index, out (StringBuilder Name, StringBuilder Args) toolCall))
+        {
+            toolCall = (new StringBuilder(), new StringBuilder());
+            toolCalls[toolUpdate.Index] = toolCall;
+        }
+
+        if (!string.IsNullOrEmpty(toolUpdate.FunctionName) && toolCall.Name.Length == 0)
+        {
+            toolCall.Name.Append(toolUpdate.FunctionName);
+        }
+
+        toolCall.Args.Append(toolUpdate.FunctionArgumentsUpdate);
+    }
+
+    private static bool ShouldSkipFinalContentPart(StreamingChatCompletionUpdate update, ChatMessageContentPart part)
+    {
+        bool isFinishReasonStopOrLength = update.FinishReason == ChatFinishReason.Length || update.FinishReason == ChatFinishReason.Stop;
+        return isFinishReasonStopOrLength && part == update.ContentUpdate.LastOrDefault();
+    }
+
+    private static IEnumerable<IMessage> BuildFinishMessages(StreamingChatCompletionUpdate update, Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls)
+    {
+        string finalContentPart = update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty;
+
+        if (update.FinishReason == ChatFinishReason.ToolCalls)
+        {
+            foreach ((StringBuilder Name, StringBuilder Args) in toolCalls.Values)
             {
-                foreach ((StringBuilder Name, StringBuilder Args) in toolCalls.Values)
-                {
-                    yield return new OpenAIToolCallMessage(Name.ToString(), Args.ToString());
-                }
+                yield return new OpenAIToolCallMessage(Name.ToString(), Args.ToString());
             }
-            else if (update.FinishReason == ChatFinishReason.Length)
-            {
-                yield return new TextLengthLimitReachedMessage(finalContentPart);
-            }
-            else if (update.FinishReason == ChatFinishReason.Stop)
-            {
-                yield return new FinalAssistantOutputMessage(finalContentPart);
-            }
+
+            yield break;
+        }
+
+        if (update.FinishReason == ChatFinishReason.Length)
+        {
+            yield return new TextLengthLimitReachedMessage(finalContentPart);
+        }
+        else if (update.FinishReason == ChatFinishReason.Stop)
+        {
+            yield return new FinalAssistantOutputMessage(finalContentPart);
         }
     }
 
@@ -90,6 +110,14 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
             messages.Add(new SystemChatMessage(systemPrompt));
         }
 
+        AddHistoryMessages(messages, history);
+        AddPromptMessage(messages, prompt);
+
+        return messages;
+    }
+
+    private static void AddHistoryMessages(List<ChatMessage> messages, IReadOnlyList<HistoryEntry> history)
+    {
         foreach (HistoryEntry entry in history)
         {
             ChatMessage? chatMessage = entry.Role switch
@@ -107,14 +135,15 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
                 messages.Add(chatMessage);
             }
         }
+    }
 
+    private static void AddPromptMessage(List<ChatMessage> messages, string prompt)
+    {
         bool hasPromptInHistory = messages.LastOrDefault() is UserChatMessage lastUserMessage && string.Concat(lastUserMessage.Content.Select(part => part.Text)) == prompt;
 
         if (!string.IsNullOrWhiteSpace(prompt) && !hasPromptInHistory)
         {
             messages.Add(new UserChatMessage(prompt));
         }
-
-        return messages;
     }
 }

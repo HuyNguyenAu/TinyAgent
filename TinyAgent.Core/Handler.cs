@@ -68,29 +68,40 @@ internal sealed class StateHandler(IInputService inputService, IOpenAIProvider o
 
         await foreach (IMessage streamMessage in openAIProvider.StreamPromptAsync(promptMessage.Content, cancellationToken))
         {
-            switch (streamMessage)
+            IMessage? nextMessage = BuildGenerateResponse(streamMessage);
+
+            if (nextMessage is not null)
             {
-                case AssistantTextChunkMessage textChunk:
-                    messagePublisher.Publish(textChunk);
-                    break;
-                case TextLengthLimitReachedMessage lengthLimit:
-                    messagePublisher.Publish(lengthLimit);
-                    yield return new GenerationCompletedMessage();
-                    break;
-                case FinalAssistantOutputMessage finalOutput:
-                    messagePublisher.Publish(finalOutput);
-                    yield return new GenerationCompletedMessage();
-                    break;
-                case OpenAIToolCallMessage toolCall:
-                    yield return new ToolInvocationMessage(toolCall.ToolName, toolCall.Arguments);
-                    break;
-                default:
-                    throw new UnsupportedStreamMessageException(
-                        streamMessage.GetType().Name,
-                        [nameof(AssistantTextChunkMessage), nameof(OpenAIToolCallMessage), nameof(TextLengthLimitReachedMessage), nameof(FinalAssistantOutputMessage)]
-                    );
+                yield return nextMessage;
             }
         }
+    }
+
+    private IMessage? BuildGenerateResponse(IMessage streamMessage)
+    {
+        return streamMessage switch
+        {
+            AssistantTextChunkMessage textChunk => HandleAssistantTextChunk(textChunk),
+            TextLengthLimitReachedMessage lengthLimit => HandleGenerateCompletion(lengthLimit),
+            FinalAssistantOutputMessage finalOutput => HandleGenerateCompletion(finalOutput),
+            OpenAIToolCallMessage toolCall => new ToolInvocationMessage(toolCall.ToolName, toolCall.Arguments),
+            _ => throw new UnsupportedStreamMessageException(
+                streamMessage.GetType().Name,
+                [nameof(AssistantTextChunkMessage), nameof(OpenAIToolCallMessage), nameof(TextLengthLimitReachedMessage), nameof(FinalAssistantOutputMessage)]
+            )
+        };
+    }
+
+    private IMessage? HandleAssistantTextChunk(AssistantTextChunkMessage textChunk)
+    {
+        messagePublisher.Publish(textChunk);
+        return null;
+    }
+
+    private IMessage HandleGenerateCompletion(IMessage completionMessage)
+    {
+        messagePublisher.Publish(completionMessage);
+        return new GenerationCompletedMessage();
     }
 
     private async IAsyncEnumerable<IMessage> OnInvokeToolAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
@@ -100,9 +111,13 @@ internal sealed class StateHandler(IInputService inputService, IOpenAIProvider o
             throw new ArgumentException($"Expected message of type {nameof(ToolInvocationMessage)} but received {incomingMessage.GetType().Name}");
         }
 
-        string result = string.Empty;
-        string? error = null;
+        (string result, string? error) = await ExecuteToolInvocationAsync(toolInvocationMessage, cancellationToken);
 
+        yield return CreateToolInvocationResponse(result, error);
+    }
+
+    private async Task<(string Result, string? Error)> ExecuteToolInvocationAsync(ToolInvocationMessage toolInvocationMessage, CancellationToken cancellationToken)
+    {
         try
         {
             if (string.IsNullOrWhiteSpace(toolInvocationMessage.Arguments))
@@ -111,31 +126,25 @@ internal sealed class StateHandler(IInputService inputService, IOpenAIProvider o
 
                 if (skill is null)
                 {
-                    result = $"Skill '{toolInvocationMessage.Name}' not found.";
-                }
-                else
-                {
-                    result = skill.Body ?? string.Empty;
+                    return ($"Skill '{toolInvocationMessage.Name}' not found.", null);
                 }
 
+                return (skill.Body ?? string.Empty, null);
             }
-            else
-            {
-                result = await skillService.ExecuteSkillAsync(toolInvocationMessage.Name, toolInvocationMessage.Arguments, cancellationToken);
-            }
+
+            string result = await skillService.ExecuteSkillAsync(toolInvocationMessage.Name, toolInvocationMessage.Arguments, cancellationToken);
+            return (result, null);
         }
         catch (Exception e)
         {
-            error = e.Message;
+            return (string.Empty, e.Message);
         }
+    }
 
-        if (error is null)
-        {
-            yield return new ToolInvocationResultMessage(result);
-        }
-        else
-        {
-            yield return new ToolInvocationErrorMessage($"Error executing skill: {error}");
-        }
+    private static IMessage CreateToolInvocationResponse(string result, string? error)
+    {
+        return error is null
+            ? new ToolInvocationResultMessage(result)
+            : new ToolInvocationErrorMessage($"Error executing skill: {error}");
     }
 }
