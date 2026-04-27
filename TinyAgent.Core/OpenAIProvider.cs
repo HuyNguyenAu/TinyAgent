@@ -19,14 +19,12 @@ public interface IOpenAIProvider
     IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, CancellationToken cancellationToken);
 }
 
-internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer historyConsumer, ISkillService skillService) : IOpenAIProvider
+internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer historyConsumer) : IOpenAIProvider
 {
     public async IAsyncEnumerable<IMessage> StreamPromptAsync(
         string prompt,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        skillService.DetectSkills();
-
         IReadOnlyList<ChatMessage> chatMessages = BuildChatMessages(historyConsumer.GetHistory(), prompt);
 
         AsyncCollectionResult<StreamingChatCompletionUpdate> updates = client.CompleteChatStreamingAsync(chatMessages, cancellationToken: cancellationToken);

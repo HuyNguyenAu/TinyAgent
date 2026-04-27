@@ -17,6 +17,7 @@ class Program
         );
 
         HistoryConsumer historyConsumer = new();
+        
         MessagePublisher messagePublisher = new();
         messagePublisher.Register(new ConsoleConsumer());
         messagePublisher.Register(historyConsumer);
@@ -29,7 +30,7 @@ class Program
 
         StateHandler handler = new(
             new InputService(),
-            new OpenAIProvider(client, historyConsumer, skillService),
+            new OpenAIProvider(client, historyConsumer),
             skillService,
             messagePublisher,
             loggerFactory.CreateLogger<StateHandler>()

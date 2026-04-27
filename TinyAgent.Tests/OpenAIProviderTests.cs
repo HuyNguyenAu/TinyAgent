@@ -107,8 +107,7 @@ public class OpenAIProviderTests
 
     private async Task<List<IMessage>> CollectProviderMessagesAsync(List<StreamingChatCompletionUpdate> updates, IHistoryConsumer historyConsumer)
     {
-        Mock<ISkillService> skillServiceMock = new();
-        OpenAIProvider provider = new(CreateChatClientMock(updates).Object, historyConsumer, skillServiceMock.Object);
+        OpenAIProvider provider = new(CreateChatClientMock(updates).Object, historyConsumer);
 
         return await provider.StreamPromptAsync(_fixture.Create<string>(), CancellationToken.None).ToListAsync();
     }
@@ -184,8 +183,7 @@ public class OpenAIProviderTests
                   .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        Mock<ISkillService> skillServiceMock = new();
-        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, skillServiceMock.Object);
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
 
         // Act.
         await provider.StreamPromptAsync("what's next?", cancellationToken).ToListAsync(cancellationToken);
@@ -222,8 +220,7 @@ public class OpenAIProviderTests
         Mock<IHistoryConsumer> historyConsumerMock = new();
         historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
 
-        Mock<ISkillService> skillServiceMock = new();
-        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, skillServiceMock.Object);
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
         string prompt = "what's next?";
 
         // Act.
@@ -242,7 +239,6 @@ public class OpenAIProviderTests
         Assert.Equal(prompt, ((UserChatMessage)capturedMessages[3]).Content[0].Text);
 
         historyConsumerMock.Verify(consumer => consumer.GetHistory(), Times.Once);
-        skillServiceMock.Verify(service => service.DetectSkills(), Times.Once);
     }
 
     [Fact]
@@ -264,8 +260,7 @@ public class OpenAIProviderTests
         Mock<IHistoryConsumer> historyConsumerMock = new();
         historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
 
-        Mock<ISkillService> skillServiceMock = new();
-        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, skillServiceMock.Object);
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
 
         // Act.
         await provider.StreamPromptAsync("same prompt", CancellationToken.None).ToListAsync(CancellationToken.None);
@@ -277,7 +272,6 @@ public class OpenAIProviderTests
         Assert.Equal("same prompt", ((UserChatMessage)capturedMessages[0]).Content[0].Text);
 
         historyConsumerMock.Verify(consumer => consumer.GetHistory(), Times.Once);
-        skillServiceMock.Verify(service => service.DetectSkills(), Times.Once);
     }
 
     [Fact]
