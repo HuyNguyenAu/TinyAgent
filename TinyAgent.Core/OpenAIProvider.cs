@@ -19,13 +19,14 @@ public interface IOpenAIProvider
     IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, CancellationToken cancellationToken);
 }
 
-internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer historyConsumer) : IOpenAIProvider
+internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer historyConsumer, ISystemPromptService systemPromptService) : IOpenAIProvider
 {
     public async IAsyncEnumerable<IMessage> StreamPromptAsync(
         string prompt,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        IReadOnlyList<ChatMessage> chatMessages = BuildChatMessages(historyConsumer.GetHistory(), prompt);
+        string systemPrompt = systemPromptService.GetSystemPrompt();
+        IReadOnlyList<ChatMessage> chatMessages = BuildChatMessages(historyConsumer.GetHistory(), prompt, systemPrompt);
 
         AsyncCollectionResult<StreamingChatCompletionUpdate> updates = client.CompleteChatStreamingAsync(chatMessages, cancellationToken: cancellationToken);
         Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls = [];
@@ -80,9 +81,14 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
         }
     }
 
-    private static IReadOnlyList<ChatMessage> BuildChatMessages(IReadOnlyList<HistoryEntry> history, string prompt)
+    private static IReadOnlyList<ChatMessage> BuildChatMessages(IReadOnlyList<HistoryEntry> history, string prompt, string systemPrompt)
     {
         List<ChatMessage> messages = [];
+
+        if (!string.IsNullOrWhiteSpace(systemPrompt))
+        {
+            messages.Add(new SystemChatMessage(systemPrompt));
+        }
 
         foreach (HistoryEntry entry in history)
         {

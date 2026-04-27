@@ -27,10 +27,11 @@ class Program
 
         ProcessRunner processRunner = new();
         SkillService skillService = new(skillsFolder, processRunner);
+        SystemPromptService systemPromptService = new(skillService);
 
         StateHandler handler = new(
             new InputService(),
-            new OpenAIProvider(client, historyConsumer),
+            new OpenAIProvider(client, historyConsumer, systemPromptService),
             skillService,
             messagePublisher,
             loggerFactory.CreateLogger<StateHandler>()
