@@ -21,15 +21,16 @@ class Program
         messagePublisher.Register(new ConsoleConsumer());
         messagePublisher.Register(historyConsumer);
 
-        ProcessRunner processRunner = new();
-
         string rootFolder = AppDomain.CurrentDomain.BaseDirectory;
         string skillsFolder = Path.Combine(rootFolder, "tiny_agent", "skills");
 
+        ProcessRunner processRunner = new();
+        SkillService skillService = new(skillsFolder, processRunner);
+
         StateHandler handler = new(
             new InputService(),
-            new OpenAIProvider(client, historyConsumer),
-            new SkillService(skillsFolder, processRunner),
+            new OpenAIProvider(client, historyConsumer, skillService),
+            skillService,
             messagePublisher,
             loggerFactory.CreateLogger<StateHandler>()
         );

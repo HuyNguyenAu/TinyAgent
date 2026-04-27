@@ -62,11 +62,34 @@ public class OpenAIProviderTests
         ];
     }
 
-    private List<StreamingChatCompletionUpdate> CreateEmptyContentUpdateWithFinishReason(ChatFinishReason finishReason)
+    private static List<StreamingChatCompletionUpdate> CreateEmptyContentUpdateWithFinishReason(ChatFinishReason finishReason)
     {
         return [
             OpenAIChatModelFactory.StreamingChatCompletionUpdate(
                 finishReason: finishReason
+            )
+        ];
+    }
+
+    private List<StreamingChatCompletionUpdate> CreateToolCallUpdatesWithEmptyContent()
+    {
+        return [
+            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
+                toolCallUpdates: [
+                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
+                        index: 0,
+                        functionName: _fixture.Create<string>(),
+                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>()))
+                ]
+            ),
+            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
+                toolCallUpdates: [
+                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
+                        index: 0,
+                        functionName: string.Empty,
+                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>()))
+                ],
+                finishReason: ChatFinishReason.ToolCalls
             )
         ];
     }
@@ -84,7 +107,8 @@ public class OpenAIProviderTests
 
     private async Task<List<IMessage>> CollectProviderMessagesAsync(List<StreamingChatCompletionUpdate> updates, IHistoryConsumer historyConsumer)
     {
-        OpenAIProvider provider = new(CreateChatClientMock(updates).Object, historyConsumer);
+        Mock<ISkillService> skillServiceMock = new();
+        OpenAIProvider provider = new(CreateChatClientMock(updates).Object, historyConsumer, skillServiceMock.Object);
 
         return await provider.StreamPromptAsync(_fixture.Create<string>(), CancellationToken.None).ToListAsync();
     }
@@ -160,14 +184,15 @@ public class OpenAIProviderTests
                   .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-            OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
+        Mock<ISkillService> skillServiceMock = new();
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, skillServiceMock.Object);
 
         // Act.
         await provider.StreamPromptAsync("what's next?", cancellationToken).ToListAsync(cancellationToken);
 
         // Assert.
         Assert.NotNull(capturedMessages);
-        Assert.Equal(3, capturedMessages!.Count);
+        Assert.Equal(3, capturedMessages.Count);
         Assert.IsType<UserChatMessage>(capturedMessages[0]);
         Assert.IsType<AssistantChatMessage>(capturedMessages[1]);
         Assert.IsType<UserChatMessage>(capturedMessages[2]);
@@ -197,7 +222,8 @@ public class OpenAIProviderTests
         Mock<IHistoryConsumer> historyConsumerMock = new();
         historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
 
-        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
+        Mock<ISkillService> skillServiceMock = new();
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, skillServiceMock.Object);
         string prompt = "what's next?";
 
         // Act.
@@ -205,7 +231,7 @@ public class OpenAIProviderTests
 
         // Assert.
         Assert.NotNull(capturedMessages);
-        Assert.Equal(4, capturedMessages!.Count);
+        Assert.Equal(4, capturedMessages.Count);
         Assert.IsType<SystemChatMessage>(capturedMessages[0]);
         Assert.IsType<AssistantChatMessage>(capturedMessages[1]);
         Assert.IsType<AssistantChatMessage>(capturedMessages[2]);
@@ -214,6 +240,9 @@ public class OpenAIProviderTests
         Assert.Equal("tool result text", ((AssistantChatMessage)capturedMessages[1]).Content[0].Text);
         Assert.Equal("tool error text", ((AssistantChatMessage)capturedMessages[2]).Content[0].Text);
         Assert.Equal(prompt, ((UserChatMessage)capturedMessages[3]).Content[0].Text);
+
+        historyConsumerMock.Verify(consumer => consumer.GetHistory(), Times.Once);
+        skillServiceMock.Verify(service => service.DetectSkills(), Times.Once);
     }
 
     [Fact]
@@ -235,7 +264,8 @@ public class OpenAIProviderTests
         Mock<IHistoryConsumer> historyConsumerMock = new();
         historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
 
-        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object);
+        Mock<ISkillService> skillServiceMock = new();
+        OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, skillServiceMock.Object);
 
         // Act.
         await provider.StreamPromptAsync("same prompt", CancellationToken.None).ToListAsync(CancellationToken.None);
@@ -245,9 +275,11 @@ public class OpenAIProviderTests
         Assert.Single(capturedMessages!);
         Assert.IsType<UserChatMessage>(capturedMessages![0]);
         Assert.Equal("same prompt", ((UserChatMessage)capturedMessages[0]).Content[0].Text);
+
+        historyConsumerMock.Verify(consumer => consumer.GetHistory(), Times.Once);
+        skillServiceMock.Verify(service => service.DetectSkills(), Times.Once);
     }
 
-#pragma warning disable OPENAI001
     [Fact]
     public async Task StreamPromptAsync_When_ToolCallName_Is_Omitted_In_Subsequent_Chunks_Should_Assemble_Once()
     {
@@ -255,25 +287,7 @@ public class OpenAIProviderTests
         Mock<IHistoryConsumer> historyConsumerMock = new();
         historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
 
-        List<StreamingChatCompletionUpdate> updates = [
-            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
-                toolCallUpdates: [
-                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
-                        index: 0,
-                        functionName: _fixture.Create<string>(),
-                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>()))
-                ]
-            ),
-            OpenAIChatModelFactory.StreamingChatCompletionUpdate(
-                toolCallUpdates: [
-                    OpenAIChatModelFactory.StreamingChatToolCallUpdate(
-                        index: 0,
-                        functionName: string.Empty,
-                        functionArgumentsUpdate: BinaryData.FromString(_fixture.Create<string>()))
-                ],
-                finishReason: ChatFinishReason.ToolCalls
-            )
-        ];
+        List<StreamingChatCompletionUpdate> updates = CreateToolCallUpdatesWithEmptyContent();
 
         // Act.
         List<IMessage> messages = await CollectProviderMessagesAsync(updates, historyConsumerMock.Object);
@@ -284,7 +298,6 @@ public class OpenAIProviderTests
         Assert.NotEmpty(toolCallMessage.ToolName);
         Assert.NotEmpty(toolCallMessage.Arguments);
     }
-#pragma warning restore OPENAI001
 
     [Fact]
     public async Task StreamPromptAsync_When_Receiving_Tool_Calls_Should_Yield_ToolCallReceivedMessage()

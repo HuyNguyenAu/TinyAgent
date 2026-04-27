@@ -105,7 +105,7 @@ public class SkillServiceTests
 
         // Assert.
         Assert.NotNull(skill);
-        Assert.Equal("goodskill", skill!.Name);
+        Assert.Equal("goodskill", skill.Name);
         Assert.Equal("# Good Skill\nThis is an example of a well-formed skill file that includes all required fields (name, description) and optional fields (license, compatibility, body, metadata). It serves as a reference for how to structure skill files correctly.", skill.Body);
     }
 
