@@ -5,8 +5,10 @@ using System.CommandLine.Parsing;
 
 Option<string> pathOption = new("--path")
 {
+    Required = true,
     Description = "Path to the file to read (relative or absolute)."
 };
+
 pathOption.Validators.Add(result =>
 {
     string? value = result.GetValueOrDefault<string>();
@@ -31,7 +33,7 @@ Option<int> offsetOption = new("--offset")
 offsetOption.Validators.Add(result =>
 {
     int value = result.GetValueOrDefault<int>();
-
+    
     if (value < 0)
     {
         result.AddError("The --offset value must be 0 or greater.");
@@ -46,14 +48,15 @@ Option<int> limitOption = new("--limit")
 limitOption.Validators.Add(result =>
 {
     int value = result.GetValueOrDefault<int>();
-
+    
     if (value < 1)
     {
         result.AddError("The --limit value must be 1 or greater.");
     }
 });
 
-RootCommand rootCommand = [
+RootCommand rootCommand =
+[
     pathOption,
     offsetOption,
     limitOption
@@ -82,21 +85,8 @@ int limit = parseResult.GetValue(limitOption);
 
 try
 {
-    int currentLine = 0;
-    int linesPrinted = 0;
-
-    foreach (string line in File.ReadLines(path))
+    foreach (string line in File.ReadLines(path).Skip(offset).Take(limit))
     {
-        if (currentLine++ < offset)
-        {
-            continue;
-        }
-
-        if (linesPrinted++ >= limit)
-        {
-            break;
-        }
-
         Console.WriteLine(line);
     }
 
