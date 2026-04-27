@@ -24,10 +24,7 @@ internal sealed class MessagePublisher : IPublisher
             subscribers = [.. _consumers];
         }
 
-        foreach (IConsumer subscriber in subscribers)
-        {
-            subscriber.OnMessage(message);
-        }
+        subscribers.ForEach(subscriber => subscriber.OnMessage(message));
     }
 
     public void Register(IConsumer consumer)

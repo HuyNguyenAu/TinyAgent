@@ -78,24 +78,20 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
 
     public SkillMessage[] DetectSkills()
     {
-        string[] directories = Directory.GetDirectories(skillsPath);
-
-        _skills.Clear();
-
-        foreach (string directory in directories)
-        {
-            try
+        _skills = [.. Directory
+            .GetDirectories(skillsPath)
+            .Select(directory =>
             {
-                if (ValidateDirectory(directory))
+                try
                 {
-                    _skills.Add(LoadSkill(directory));
+                    ValidateDirectory(directory);
+                    return LoadSkill(directory);
                 }
-            }
-            catch (Exception e)
-            {
-                throw new SkillLoadException($"Failed to load skill from directory '{directory}'.", e);
-            }
-        }
+                catch (Exception e)
+                {
+                    throw new SkillLoadException($"Failed to load skill from directory '{directory}'.", e);
+                }
+            })];
 
         return [.. _skills];
     }
@@ -238,37 +234,21 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
     {
         string folderName = Path.GetFileName(skillPath);
 
-        if (folderName == "scripts")
+        switch (folderName)
         {
-            if (HasDirectories(skillPath) || !OnlyContainsFiles(skillPath, ".md", true))
-            {
+            case "scripts" when HasDirectories(skillPath) || !OnlyContainsFiles(skillPath, ".md", true):
                 throw new SkillDirectoryValidationException($"The 'scripts' folder must only contain files without a .md extension. Invalid entry: {skillPath}");
-            }
-
-            return;
-        }
-
-        if (folderName == "references")
-        {
-            if (HasDirectories(skillPath) || !OnlyContainsFiles(skillPath, ".md", false))
-            {
+            case "references" when HasDirectories(skillPath) || !OnlyContainsFiles(skillPath, ".md", false):
                 throw new SkillDirectoryValidationException($"The 'references' folder must only contain .md files. Invalid entry: {skillPath}");
-            }
-
-            return;
-        }
-
-        if (folderName == "assets")
-        {
-            if (HasDirectories(skillPath))
-            {
+            case "assets" when HasDirectories(skillPath):
                 throw new SkillDirectoryValidationException($"The 'assets' folder must not contain subdirectories. Invalid entry: {skillPath}");
-            }
-
-            return;
+            case "scripts":
+            case "references":
+            case "assets":
+                return;
+            default:
+                throw new SkillDirectoryValidationException($"Invalid directory in skill directory: {skillPath}");
         }
-
-        throw new SkillDirectoryValidationException($"Invalid directory in skill directory: {skillPath}");
     }
 
     private static void ValidateRootFile(string skillPath)
@@ -287,14 +267,8 @@ internal sealed partial class SkillService(string skillsPath, IProcessRunner pro
     }
 
     private static bool OnlyContainsFiles(string skillPath, string extension, bool mustNotContainExtension)
-    {
-        if (Directory.EnumerateDirectories(skillPath).Any())
-        {
-            return false;
-        }
-
-        return Directory
+        => !Directory.EnumerateDirectories(skillPath).Any()
+        && Directory
             .EnumerateFiles(skillPath)
             .All(file => Path.GetExtension(file).Equals(extension, StringComparison.OrdinalIgnoreCase) != mustNotContainExtension);
-    }
 }

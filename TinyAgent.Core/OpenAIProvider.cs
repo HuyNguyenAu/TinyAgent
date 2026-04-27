@@ -1,5 +1,6 @@
 ﻿using OpenAI.Chat;
 using System.ClientModel;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 
@@ -57,7 +58,7 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
 
     private static void UpdateToolCalls(Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls, StreamingChatToolCallUpdate toolUpdate)
     {
-        if (!toolCalls.TryGetValue(toolUpdate.Index, out (StringBuilder Name, StringBuilder Args) toolCall))
+        if (!toolCalls.TryGetValue(toolUpdate.Index, out var toolCall))
         {
             toolCall = (new StringBuilder(), new StringBuilder());
             toolCalls[toolUpdate.Index] = toolCall;
@@ -72,54 +73,34 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
     }
 
     private static bool ShouldSkipFinalContentPart(StreamingChatCompletionUpdate update, ChatMessageContentPart part)
-    {
-        bool isFinishReasonStopOrLength = update.FinishReason == ChatFinishReason.Length || update.FinishReason == ChatFinishReason.Stop;
-        return isFinishReasonStopOrLength && part == update.ContentUpdate.LastOrDefault();
-    }
+        => (update.FinishReason is ChatFinishReason.Length or ChatFinishReason.Stop)
+            && part == update.ContentUpdate.LastOrDefault();
 
     private static IEnumerable<IMessage> BuildFinishMessages(StreamingChatCompletionUpdate update, Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls)
     {
         string finalContentPart = update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty;
 
-        if (update.FinishReason == ChatFinishReason.ToolCalls)
+        return update.FinishReason switch
         {
-            return toolCalls.Values.Select(toolCall =>
-                new OpenAIToolCallMessage(toolCall.Name.ToString(), toolCall.Args.ToString()) as IMessage);
-        }
-
-        if (update.FinishReason == ChatFinishReason.Length)
-        {
-            return [new TextLengthLimitReachedMessage(finalContentPart)];
-        }
-
-        if (update.FinishReason == ChatFinishReason.Stop)
-        {
-            return [new FinalAssistantOutputMessage(finalContentPart)];
-        }
-
-        return [];
+            ChatFinishReason.ToolCalls => toolCalls.Values.Select(toolCall =>
+                new OpenAIToolCallMessage(toolCall.Name.ToString(), toolCall.Args.ToString()) as IMessage),
+            ChatFinishReason.Length => [new TextLengthLimitReachedMessage(finalContentPart)],
+            ChatFinishReason.Stop => [new FinalAssistantOutputMessage(finalContentPart)],
+            _ => []
+        };
     }
 
     private static IReadOnlyList<ChatMessage> BuildChatMessages(IReadOnlyList<HistoryEntry> history, string prompt, string systemPrompt)
     {
-        List<ChatMessage> messages = [];
+        var messages = new List<ChatMessage>();
 
         if (!string.IsNullOrWhiteSpace(systemPrompt))
         {
             messages.Add(new SystemChatMessage(systemPrompt));
         }
 
-        AddHistoryMessages(messages, history);
-        AddPromptMessage(messages, prompt);
-
-        return messages;
-    }
-
-    private static void AddHistoryMessages(List<ChatMessage> messages, IReadOnlyList<HistoryEntry> history)
-    {
-        foreach (HistoryEntry entry in history)
-        {
-            ChatMessage? chatMessage = entry.Role switch
+        messages.AddRange(history
+            .Select<HistoryEntry, ChatMessage?>(entry => entry.Role switch
             {
                 HistoryEntryRole.User => new UserChatMessage(entry.Content),
                 HistoryEntryRole.Assistant => new AssistantChatMessage(entry.Content),
@@ -127,22 +108,17 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
                 HistoryEntryRole.ToolResult => new AssistantChatMessage(entry.Content),
                 HistoryEntryRole.ToolError => new AssistantChatMessage(entry.Content),
                 _ => null
-            };
+            })
+            .Where(chatMessage => chatMessage is not null)
+            .Cast<ChatMessage>());
 
-            if (chatMessage is not null)
-            {
-                messages.Add(chatMessage);
-            }
-        }
-    }
-
-    private static void AddPromptMessage(List<ChatMessage> messages, string prompt)
-    {
-        bool hasPromptInHistory = messages.LastOrDefault() is UserChatMessage lastUserMessage && string.Concat(lastUserMessage.Content.Select(part => part.Text)) == prompt;
-
-        if (!string.IsNullOrWhiteSpace(prompt) && !hasPromptInHistory)
+        if (!string.IsNullOrWhiteSpace(prompt) &&
+            !(messages.LastOrDefault() is UserChatMessage lastUserMessage &&
+              string.Concat(lastUserMessage.Content.Select(part => part.Text)) == prompt))
         {
             messages.Add(new UserChatMessage(prompt));
         }
+
+        return messages;
     }
 }

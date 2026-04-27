@@ -53,7 +53,7 @@ internal sealed class StateHandler(IInputService inputService, IOpenAIProvider o
             yield break;
         }
 
-        PromptRequestMessage promptMessage = new(inputMessage.Content);
+        PromptRequestMessage promptMessage = new (inputMessage.Content);
         messagePublisher.Publish(promptMessage);
 
         yield return promptMessage;
@@ -123,13 +123,9 @@ internal sealed class StateHandler(IInputService inputService, IOpenAIProvider o
             if (string.IsNullOrWhiteSpace(toolInvocationMessage.Arguments))
             {
                 SkillMessage? skill = skillService.GetSkill(toolInvocationMessage.Name);
-
-                if (skill is null)
-                {
-                    return ($"Skill '{toolInvocationMessage.Name}' not found.", null);
-                }
-
-                return (skill.Body ?? string.Empty, null);
+                return skill is null
+                    ? ($"Skill '{toolInvocationMessage.Name}' not found.", null)
+                    : (skill.Body ?? string.Empty, null);
             }
 
             string result = await skillService.ExecuteSkillAsync(toolInvocationMessage.Name, toolInvocationMessage.Arguments, cancellationToken);
