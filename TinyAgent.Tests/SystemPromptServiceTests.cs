@@ -33,7 +33,7 @@ public class SystemPromptServiceTests
         };
 
         Mock<ISkillCatalog> mockSkillCatalog = new();
-        mockSkillCatalog.Setup(service => service.DetectSkills()).Returns(detectedSkills);
+        _ = mockSkillCatalog.Setup(service => service.DetectSkills()).Returns(detectedSkills);
 
         SystemPromptService promptService = new(mockSkillCatalog.Object);
 
@@ -62,7 +62,7 @@ public class SystemPromptServiceTests
     {
         // Arrange.
         Mock<ISkillCatalog> mockSkillCatalog = new();
-        mockSkillCatalog.Setup(service => service.DetectSkills()).Returns(Array.Empty<SkillMessage>());
+        _ = mockSkillCatalog.Setup(service => service.DetectSkills()).Returns(Array.Empty<SkillMessage>());
 
         SystemPromptService promptService = new(mockSkillCatalog.Object);
 
@@ -75,7 +75,7 @@ public class SystemPromptServiceTests
         Assert.DoesNotContain("<skill>", prompt);
         Assert.Contains("Current date:", prompt);
         Assert.Contains("Current working directory:", prompt);
-       
+
         mockSkillCatalog.Verify(service => service.DetectSkills(), Times.Once);
     }
 }

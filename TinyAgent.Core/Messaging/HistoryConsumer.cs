@@ -1,29 +1,11 @@
 using System.Text;
 
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.Messaging;
 
-public enum HistoryEntryRole
-{
-    System,
-    Assistant,
-    User,
-    Developer,
-    ToolCall,
-    ToolResult,
-    ToolError
-}
+public enum HistoryEntryRole { System, Assistant, User, Developer, ToolCall, ToolResult, ToolError }
+public sealed record HistoryEntry(HistoryEntryRole Role, string Content, string? ToolName = null, string? ToolArguments = null);
 
-public sealed record HistoryEntry(
-    HistoryEntryRole Role,
-    string Content,
-    string? ToolName = null,
-    string? ToolArguments = null
-);
-
-public interface IHistoryConsumer : IConsumer
-{
-    IReadOnlyList<HistoryEntry> GetHistory();
-}
+public interface IHistoryConsumer : IConsumer { IReadOnlyList<HistoryEntry> GetHistory(); }
 
 internal sealed class HistoryConsumer : IHistoryConsumer
 {
@@ -46,60 +28,42 @@ internal sealed class HistoryConsumer : IHistoryConsumer
             switch (message)
             {
                 case PromptRequestMessage promptMessage:
-                    CommitAssistantBufferIfNeeded();
-                    _entries.Add(new HistoryEntry(
-                        HistoryEntryRole.User,
-                        promptMessage.Content
-                    ));
+                    CommitAssistantBuffer();
+                    _entries.Add(new HistoryEntry(HistoryEntryRole.User, promptMessage.Content));
                     break;
-                case AssistantTextChunkMessage textChunkReceivedMessage:
-                    _assistantBuffer.Append(textChunkReceivedMessage.Content);
+                case AssistantTextChunkMessage chunk:
+                    _ = _assistantBuffer.Append(chunk.Content);
                     break;
-                case TextLengthLimitReachedMessage lengthLimitReachedMessage:
-                    _assistantBuffer.Append(lengthLimitReachedMessage.Content);
-                    CommitAssistantBufferIfNeeded();
+                case TextLengthLimitReachedMessage length:
+                    _ = _assistantBuffer.Append(length.Content);
+                    CommitAssistantBuffer();
                     break;
-                case FinalAssistantOutputMessage finalOutputMessageReceived:
-                    _assistantBuffer.Append(finalOutputMessageReceived.Content);
-                    CommitAssistantBufferIfNeeded();
+                case FinalAssistantOutputMessage final:
+                    _ = _assistantBuffer.Append(final.Content);
+                    CommitAssistantBuffer();
                     break;
-                case OpenAIToolCallMessage toolCallReceivedMessage:
-                    CommitAssistantBufferIfNeeded();
-                    _entries.Add(new HistoryEntry(
-                        HistoryEntryRole.ToolCall,
-                        toolCallReceivedMessage.Arguments,
-                        toolCallReceivedMessage.ToolName,
-                        toolCallReceivedMessage.Arguments
-                    ));
+                case OpenAIToolCallMessage call:
+                    CommitAssistantBuffer();
+                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolCall, call.Arguments, call.ToolName, call.Arguments));
                     break;
-                case ToolInvocationResultMessage toolResultMessage:
-                    _entries.Add(new HistoryEntry(
-                        HistoryEntryRole.ToolResult,
-                        toolResultMessage.Content
-                    ));
+                case ToolInvocationResultMessage result:
+                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolResult, result.Content));
                     break;
-                case ToolInvocationErrorMessage toolErrorMessage:
-                    _entries.Add(new HistoryEntry(
-                        HistoryEntryRole.ToolError,
-                        toolErrorMessage.Reason
-                    ));
+                case ToolInvocationErrorMessage error:
+                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolError, error.Reason));
                     break;
             }
         }
     }
 
-    private void CommitAssistantBufferIfNeeded()
+    private void CommitAssistantBuffer()
     {
         if (_assistantBuffer.Length == 0)
         {
             return;
         }
 
-        _entries.Add(new HistoryEntry(
-            HistoryEntryRole.Assistant,
-            _assistantBuffer.ToString()
-        ));
-
-        _assistantBuffer.Clear();
+        _entries.Add(new HistoryEntry(HistoryEntryRole.Assistant, _assistantBuffer.ToString()));
+        _ = _assistantBuffer.Clear();
     }
 }

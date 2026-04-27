@@ -1,8 +1,6 @@
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.Messaging;
 
-public interface IMessage;
-
-#region Publishers
+public interface IMessage { }
 
 public interface IPublisher
 {
@@ -21,14 +19,16 @@ internal sealed class MessagePublisher : IPublisher
 
     public void Publish(IMessage message)
     {
-        List<IConsumer> subscribers;
-
+        IConsumer[] subscribers;
         lock (_consumers)
         {
             subscribers = [.. _consumers];
         }
 
-        subscribers.ForEach(subscriber => subscriber.OnMessage(message));
+        foreach (IConsumer subscriber in subscribers)
+        {
+            subscriber.OnMessage(message);
+        }
     }
 
     public void Register(IConsumer consumer)
@@ -39,5 +39,3 @@ internal sealed class MessagePublisher : IPublisher
         }
     }
 }
-
-#endregion

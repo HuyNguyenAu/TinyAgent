@@ -7,7 +7,7 @@ namespace TinyAgent.Tests;
 public class HistoryConsumerTests
 {
     private readonly Fixture _fixture = new();
-    
+
     [Fact]
     public void OnMessage_When_Prompt_Message_Is_Received_Should_Add_UserHistoryEntry()
     {
@@ -15,13 +15,13 @@ public class HistoryConsumerTests
         string promptContent = _fixture.Create<string>();
 
         HistoryConsumer historyConsumer = new();
-        
+
         // Act.
         historyConsumer.OnMessage(new PromptRequestMessage(promptContent));
-        
+
         // Assert.
-        Assert.Single(historyConsumer.GetHistory());
-        
+        _ = Assert.Single(historyConsumer.GetHistory());
+
         HistoryEntry entry = Assert.Single(historyConsumer.GetHistory());
 
         Assert.Equal(HistoryEntryRole.User, entry.Role);
@@ -46,8 +46,8 @@ public class HistoryConsumerTests
         historyConsumer.OnMessage(new FinalAssistantOutputMessage(final));
 
         // Assert.
-        Assert.Single(historyConsumer.GetHistory());
-        
+        _ = Assert.Single(historyConsumer.GetHistory());
+
         HistoryEntry entry = Assert.Single(historyConsumer.GetHistory());
 
         Assert.Equal(HistoryEntryRole.Assistant, entry.Role);
@@ -59,14 +59,14 @@ public class HistoryConsumerTests
     [Fact]
     public void OnMessage_When_Tool_Call_And_Result_And_Error_Are_Received_Should_Add_ToolRequest_ToolResult_And_ToolErrorEntries()
     {
-         // Arrange.
+        // Arrange.
         string toolName = _fixture.Create<string>();
         string toolArguments = _fixture.Create<string>();
         string toolResult = _fixture.Create<string>();
         string toolError = _fixture.Create<string>();
 
         HistoryConsumer historyConsumer = new();
-        
+
         // Act.
         historyConsumer.OnMessage(new OpenAIToolCallMessage(toolName, toolArguments));
         historyConsumer.OnMessage(new ToolInvocationResultMessage(toolResult));
@@ -81,7 +81,7 @@ public class HistoryConsumerTests
         Assert.Equal(toolArguments, requestEntry.Content);
         Assert.Equal(toolName, requestEntry.ToolName);
         Assert.Equal(toolArguments, requestEntry.ToolArguments);
-        
+
         HistoryEntry resultEntry = historyConsumer.GetHistory()[1];
 
         Assert.Equal(HistoryEntryRole.ToolResult, resultEntry.Role);

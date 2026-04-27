@@ -1,12 +1,8 @@
 ﻿using Microsoft.Extensions.Logging;
 
-namespace TinyAgent.Core;
-
-#region Messages
+namespace TinyAgent.Core.Runtime;
 
 public sealed record InitialMessage() : IMessage;
-
-#endregion
 
 public interface IAgentRunner
 {
@@ -17,28 +13,18 @@ internal class AgentRunner(IAgent agent, IStateHandler handler, ILogger<AgentRun
 {
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        State currentState;
         IMessage lastMessage = new InitialMessage();
 
-        while (!cancellationToken.IsCancellationRequested)
+        while (!cancellationToken.IsCancellationRequested && (currentState = agent.CurrentState) != State.Terminated)
         {
-            State currentState = agent.CurrentState;
-            
-            if (currentState == State.Terminated)
-            {
-                break;
-            }
-
             try
             {
                 await foreach (IMessage nextMessage in handler.HandleAsync(currentState, lastMessage, cancellationToken).WithCancellation(cancellationToken))
                 {
                     if (logger.IsEnabled(LogLevel.Debug))
                     {
-                        logger.LogDebug(
-                            "Received message of type {MessageType} in state {State}",
-                            nextMessage.GetType().Name,
-                            currentState
-                        );
+                        logger.LogDebug("Received message of type {MessageType} in state {State}", nextMessage.GetType().Name, currentState);
                     }
 
                     agent.Trigger(nextMessage);

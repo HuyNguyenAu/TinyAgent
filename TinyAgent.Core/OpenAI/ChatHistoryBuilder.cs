@@ -1,20 +1,19 @@
 using OpenAI.Chat;
 
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.OpenAI;
 
 internal static class ChatHistoryBuilder
 {
     public static IReadOnlyList<ChatMessage> Build(IReadOnlyList<HistoryEntry> history, string prompt, string systemPrompt)
     {
-        var messages = new List<ChatMessage>();
+        List<ChatMessage> messages = [];
 
         if (!string.IsNullOrWhiteSpace(systemPrompt))
         {
             messages.Add(new SystemChatMessage(systemPrompt));
         }
 
-        messages.AddRange(history
-            .Select<HistoryEntry, ChatMessage?>(entry => entry.Role switch
+        messages.AddRange(history.Select<HistoryEntry, ChatMessage?>(entry => entry.Role switch
             {
                 HistoryEntryRole.User => new UserChatMessage(entry.Content),
                 HistoryEntryRole.Assistant => new AssistantChatMessage(entry.Content),
@@ -27,8 +26,7 @@ internal static class ChatHistoryBuilder
             .Cast<ChatMessage>());
 
         if (!string.IsNullOrWhiteSpace(prompt) &&
-            !(messages.LastOrDefault() is UserChatMessage lastUserMessage &&
-              string.Concat(lastUserMessage.Content.Select(part => part.Text)) == prompt))
+            !(messages.LastOrDefault() is UserChatMessage lastUserMessage && string.Concat(lastUserMessage.Content.Select(part => part.Text)) == prompt))
         {
             messages.Add(new UserChatMessage(prompt));
         }

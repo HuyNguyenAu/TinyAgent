@@ -1,34 +1,13 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.Runtime;
 
-#region Types
-
-public enum State
-{
-    Idle,
-    ParseInput,
-    ExecuteCommand,
-    Generate,
-    InvokeTool,
-    HandleError,
-    Panic,
-    Terminated
-}
-
-#endregion
-
-#region Exceptions
+public enum State { Idle, ParseInput, ExecuteCommand, Generate, InvokeTool, HandleError, Panic, Terminated }
 
 public sealed class InvalidStateTransitionException(State currentState, string type, IReadOnlyList<string> expectedTypes)
     : Exception($"Failed to transition from state {currentState} with message {type}. Expected: {string.Join(", ", expectedTypes)}");
-
 public sealed class MessageProcessingException(State currentState, IMessage message, Exception? inner = null)
     : Exception($"Failed to process message {message.GetType().Name} in state {currentState}", inner);
-
-#endregion
-
-#region Messages
 
 public sealed record UserInputMessage(string Content) : IMessage;
 public sealed record PromptRequestMessage(string Content) : IMessage;
@@ -44,12 +23,10 @@ public sealed record CommandErrorMessage(Exception Exception) : IMessage;
 public sealed record RebootMessage() : IMessage;
 public sealed record ShutdownMessage() : IMessage;
 
-#endregion
-
 public interface IAgent
 {
-    public State CurrentState { get; }
-    public void Trigger(IMessage incomingMessage);
+    State CurrentState { get; }
+    void Trigger(IMessage incomingMessage);
 }
 
 internal sealed class Agent(ILogger<Agent> logger) : IAgent
@@ -60,7 +37,7 @@ internal sealed class Agent(ILogger<Agent> logger) : IAgent
     {
         try
         {
-            State nextState = (CurrentState, incomingMessage) switch
+            CurrentState = (CurrentState, incomingMessage) switch
             {
                 (State.Idle, UserInputMessage) => State.ParseInput,
                 (State.ParseInput, PromptRequestMessage) => State.Generate,
@@ -79,15 +56,9 @@ internal sealed class Agent(ILogger<Agent> logger) : IAgent
                 _ => throw new InvalidStateTransitionException(CurrentState, incomingMessage.GetType().Name, ExpectedMessages(CurrentState))
             };
 
-            CurrentState = nextState;
-
             if (logger.IsEnabled(LogLevel.Debug))
             {
-                logger.LogDebug(
-                    "Transitioned to state {State} on message {MessageType}",
-                    CurrentState,
-                    incomingMessage.GetType().Name
-                );
+                logger.LogDebug("Transitioned to state {State} on message {MessageType}", CurrentState, incomingMessage.GetType().Name);
             }
         }
         catch (Exception e)
@@ -95,17 +66,20 @@ internal sealed class Agent(ILogger<Agent> logger) : IAgent
             throw new MessageProcessingException(CurrentState, incomingMessage, e);
         }
 
-        static IReadOnlyList<string> ExpectedMessages(State state) => state switch
+        static string[] ExpectedMessages(State state)
         {
-            State.Idle => [nameof(UserInputMessage)],
-            State.ParseInput => [nameof(PromptRequestMessage), nameof(CommandRequestMessage)],
-            State.ExecuteCommand => [nameof(CommandExecutionCompletedMessage), nameof(CommandErrorMessage)],
-            State.Generate => [nameof(ToolInvocationMessage), nameof(GenerationCompletedMessage)],
-            State.InvokeTool => [nameof(ToolInvocationResultMessage), nameof(ToolInvocationErrorMessage)],
-            State.HandleError => [nameof(RetryMessage), nameof(AbortMessage)],
-            State.Panic => [nameof(RebootMessage), nameof(ShutdownMessage)],
-            State.Terminated => [],
-            _ => throw new InvalidOperationException($"Unhandled state: {state}")
-        };
+            return state switch
+            {
+                State.Idle => [nameof(UserInputMessage)],
+                State.ParseInput => [nameof(PromptRequestMessage), nameof(CommandRequestMessage)],
+                State.ExecuteCommand => [nameof(CommandExecutionCompletedMessage), nameof(CommandErrorMessage)],
+                State.Generate => [nameof(ToolInvocationMessage), nameof(GenerationCompletedMessage)],
+                State.InvokeTool => [nameof(ToolInvocationResultMessage), nameof(ToolInvocationErrorMessage)],
+                State.HandleError => [nameof(RetryMessage), nameof(AbortMessage)],
+                State.Panic => [nameof(RebootMessage), nameof(ShutdownMessage)],
+                State.Terminated => [],
+                _ => throw new InvalidOperationException($"Unhandled state: {state}")
+            };
+        }
     }
 }

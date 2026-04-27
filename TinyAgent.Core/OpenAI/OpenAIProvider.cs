@@ -1,18 +1,14 @@
-﻿using OpenAI.Chat;
+using OpenAI.Chat;
 using System.ClientModel;
 using System.Runtime.CompilerServices;
 using System.Text;
 
-namespace TinyAgent.Core;
-
-#region Messages
+namespace TinyAgent.Core.OpenAI;
 
 public sealed record AssistantTextChunkMessage(string Content) : IMessage;
 public sealed record TextLengthLimitReachedMessage(string Content) : IMessage;
 public sealed record FinalAssistantOutputMessage(string Content) : IMessage;
 public sealed record OpenAIToolCallMessage(string ToolName, string Arguments) : IMessage;
-
-#endregion
 
 public interface IOpenAIProvider
 {
@@ -21,13 +17,9 @@ public interface IOpenAIProvider
 
 internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer historyConsumer, ISystemPromptService systemPromptService) : IOpenAIProvider
 {
-    public async IAsyncEnumerable<IMessage> StreamPromptAsync(
-        string prompt,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        string systemPrompt = systemPromptService.GetSystemPrompt();
-        IReadOnlyList<ChatMessage> chatMessages = ChatHistoryBuilder.Build(historyConsumer.GetHistory(), prompt, systemPrompt);
-
+        IReadOnlyList<ChatMessage> chatMessages = ChatHistoryBuilder.Build(historyConsumer.GetHistory(), prompt, systemPromptService.GetSystemPrompt());
         AsyncCollectionResult<StreamingChatCompletionUpdate> updates = client.CompleteChatStreamingAsync(chatMessages, cancellationToken: cancellationToken);
         Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls = [];
 

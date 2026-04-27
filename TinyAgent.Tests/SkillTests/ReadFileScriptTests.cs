@@ -83,12 +83,9 @@ public class ReadFileScriptTests
             directory = directory.Parent!;
         }
 
-        if (directory is null)
-        {
-            throw new InvalidOperationException("Unable to locate the repository root from the test execution directory.");
-        }
-
-        return directory.FullName;
+        return directory is null
+            ? throw new InvalidOperationException("Unable to locate the repository root from the test execution directory.")
+            : directory.FullName;
     }
 
     private static string GetTestFilePath()

@@ -1,4 +1,4 @@
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.OpenAI;
 
 public interface ISystemPromptService
 {
@@ -7,19 +7,10 @@ public interface ISystemPromptService
 
 internal sealed class SystemPromptService(ISkillCatalog skillCatalog) : ISystemPromptService
 {
+    private readonly SkillMessage[] _skills = skillCatalog.DetectSkills();
+
     public string GetSystemPrompt()
     {
-        SkillMessage[] skills = skillCatalog.DetectSkills();
-
-        IEnumerable<string> skillEntries = skills.SelectMany(skill => new[]
-        {
-            "  <skill>",
-            $"    <name>{skill.Name}</name>",
-            $"    <description>{skill.Description}</description>",
-            $"    <location>{skill.Location}</location>",
-            "  </skill>"
-        });
-
         string[] promptLines =
         [
             "You are an expert coding assistant operating inside pi, a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.",
@@ -37,14 +28,19 @@ internal sealed class SystemPromptService(ISkillCatalog skillCatalog) : ISystemP
             "<available_skills>"
         ];
 
-        return string.Join(Environment.NewLine,
-            promptLines
-                .Concat(skillEntries)
-                .Concat(
-                [
-                    "</available_skills>",
-                    $"Current date: {DateTime.Now:yyyy-MM-dd}",
-                    $"Current working directory: {Directory.GetCurrentDirectory()}"
-                ]));
+        IEnumerable<string> skillEntries = _skills.SelectMany(skill => new[]
+            {
+                "  <skill>",
+                $"    <name>{skill.Name}</name>",
+                $"    <description>{skill.Description}</description>",
+                $"    <location>{skill.Location}</location>",
+                "  </skill>"
+            });
+
+        return string.Join(Environment.NewLine, promptLines.Concat(skillEntries).Concat([
+            "</available_skills>",
+            $"Current date: {DateTime.Now:yyyy-MM-dd}",
+            $"Current working directory: {Directory.GetCurrentDirectory()}"
+        ]));
     }
 }

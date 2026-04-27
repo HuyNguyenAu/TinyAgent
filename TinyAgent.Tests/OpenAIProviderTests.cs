@@ -99,7 +99,7 @@ public class OpenAIProviderTests
     private static Mock<ChatClient> CreateChatClientMock(List<StreamingChatCompletionUpdate> updates)
     {
         Mock<ChatClient> mockClient = new();
-        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
+        _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
                   .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         return mockClient;
@@ -108,7 +108,7 @@ public class OpenAIProviderTests
     private async Task<List<IMessage>> CollectProviderMessagesAsync(List<StreamingChatCompletionUpdate> updates, IHistoryConsumer historyConsumer, string systemPrompt = "system prompt")
     {
         Mock<ISystemPromptService> systemPromptServiceMock = new();
-        systemPromptServiceMock.Setup(service => service.GetSystemPrompt())
+        _ = systemPromptServiceMock.Setup(service => service.GetSystemPrompt())
             .Returns(systemPrompt);
 
         OpenAIProvider provider = new(CreateChatClientMock(updates).Object, historyConsumer, systemPromptServiceMock.Object);
@@ -121,7 +121,7 @@ public class OpenAIProviderTests
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
 
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Stop);
 
@@ -131,10 +131,10 @@ public class OpenAIProviderTests
         // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
 
-        Assert.IsType<AssistantTextChunkMessage>(messages[0]);
+        _ = Assert.IsType<AssistantTextChunkMessage>(messages[0]);
         Assert.Equal(updates[0].ContentUpdate[0].Text, ((AssistantTextChunkMessage)messages[0]).Content);
 
-        Assert.IsType<AssistantTextChunkMessage>(messages[1]);
+        _ = Assert.IsType<AssistantTextChunkMessage>(messages[1]);
         Assert.Equal(updates[1].ContentUpdate[0].Text, ((AssistantTextChunkMessage)messages[1]).Content);
 
         FinalAssistantOutputMessage finalOutputMessage = Assert.IsType<FinalAssistantOutputMessage>(messages[2]);
@@ -146,7 +146,7 @@ public class OpenAIProviderTests
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
 
         List<StreamingChatCompletionUpdate> updates = CreateChatMessageContentParts(ChatFinishReason.Length);
 
@@ -156,10 +156,10 @@ public class OpenAIProviderTests
         // Assert.
         Assert.Equal(updates.Sum(item => item.ContentUpdate.Count), messages.Count);
 
-        Assert.IsType<AssistantTextChunkMessage>(messages[0]);
+        _ = Assert.IsType<AssistantTextChunkMessage>(messages[0]);
         Assert.Equal(updates[0].ContentUpdate[0].Text, ((AssistantTextChunkMessage)messages[0]).Content);
 
-        Assert.IsType<AssistantTextChunkMessage>(messages[1]);
+        _ = Assert.IsType<AssistantTextChunkMessage>(messages[1]);
         Assert.Equal(updates[1].ContentUpdate[0].Text, ((AssistantTextChunkMessage)messages[1]).Content);
 
         TextLengthLimitReachedMessage lengthLimitReachedMessage = Assert.IsType<TextLengthLimitReachedMessage>(messages[2]);
@@ -176,33 +176,33 @@ public class OpenAIProviderTests
         ];
 
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
 
         List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
         List<ChatMessage>? capturedMessages = null;
 
         Mock<ChatClient> mockClient = new();
-        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
+        _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
                   .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
                   .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
-        
+
         Mock<ISystemPromptService> systemPromptServiceMock = new();
-        systemPromptServiceMock.Setup(service => service.GetSystemPrompt())
+        _ = systemPromptServiceMock.Setup(service => service.GetSystemPrompt())
             .Returns("system prompt");
-        
+
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, systemPromptServiceMock.Object);
 
         // Act.
-        await provider.StreamPromptAsync("what's next?", cancellationToken).ToListAsync(cancellationToken);
+        _ = await provider.StreamPromptAsync("what's next?", cancellationToken).ToListAsync(cancellationToken);
 
         // Assert.
         Assert.NotNull(capturedMessages);
         Assert.Equal(4, capturedMessages.Count);
-        Assert.IsType<SystemChatMessage>(capturedMessages[0]);
-        Assert.IsType<UserChatMessage>(capturedMessages[1]);
-        Assert.IsType<AssistantChatMessage>(capturedMessages[2]);
-        Assert.IsType<UserChatMessage>(capturedMessages[3]);
+        _ = Assert.IsType<SystemChatMessage>(capturedMessages[0]);
+        _ = Assert.IsType<UserChatMessage>(capturedMessages[1]);
+        _ = Assert.IsType<AssistantChatMessage>(capturedMessages[2]);
+        _ = Assert.IsType<UserChatMessage>(capturedMessages[3]);
         Assert.Equal("system prompt", ((SystemChatMessage)capturedMessages[0]).Content[0].Text);
         Assert.Equal("hello", ((UserChatMessage)capturedMessages[1]).Content[0].Text);
         Assert.Equal("hi there", ((AssistantChatMessage)capturedMessages[2]).Content[0].Text);
@@ -223,29 +223,29 @@ public class OpenAIProviderTests
         List<ChatMessage>? capturedMessages = null;
 
         Mock<ChatClient> mockClient = new();
-        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
+        _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
             .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
             .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
 
         Mock<ISystemPromptService> systemPromptServiceMock = new();
-        systemPromptServiceMock.Setup(service => service.GetSystemPrompt()).Returns("system prompt");
-        
+        _ = systemPromptServiceMock.Setup(service => service.GetSystemPrompt()).Returns("system prompt");
+
         string prompt = "what's next?";
         OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, systemPromptServiceMock.Object);
 
         // Act.
-        await provider.StreamPromptAsync(prompt, CancellationToken.None).ToListAsync(CancellationToken.None);
+        _ = await provider.StreamPromptAsync(prompt, CancellationToken.None).ToListAsync(CancellationToken.None);
 
         // Assert.
         Assert.NotNull(capturedMessages);
         Assert.Equal(4, capturedMessages.Count);
-        Assert.IsType<SystemChatMessage>(capturedMessages[0]);
-        Assert.IsType<AssistantChatMessage>(capturedMessages[1]);
-        Assert.IsType<AssistantChatMessage>(capturedMessages[2]);
-        Assert.IsType<UserChatMessage>(capturedMessages[3]);
+        _ = Assert.IsType<SystemChatMessage>(capturedMessages[0]);
+        _ = Assert.IsType<AssistantChatMessage>(capturedMessages[1]);
+        _ = Assert.IsType<AssistantChatMessage>(capturedMessages[2]);
+        _ = Assert.IsType<UserChatMessage>(capturedMessages[3]);
         Assert.Equal("system prompt", ((SystemChatMessage)capturedMessages[0]).Content[0].Text);
         Assert.Equal("tool result text", ((AssistantChatMessage)capturedMessages[1]).Content[0].Text);
         Assert.Equal("tool error text", ((AssistantChatMessage)capturedMessages[2]).Content[0].Text);
@@ -267,27 +267,27 @@ public class OpenAIProviderTests
         List<ChatMessage>? capturedMessages = null;
 
         Mock<ChatClient> mockClient = new();
-        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
+        _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
             .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
             .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
 
         Mock<ISystemPromptService> systemPromptServiceMock = new();
-        systemPromptServiceMock.Setup(service => service.GetSystemPrompt()).Returns("system prompt");
-        
+        _ = systemPromptServiceMock.Setup(service => service.GetSystemPrompt()).Returns("system prompt");
+
         OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, systemPromptServiceMock.Object);
 
         // Act.
-        await provider.StreamPromptAsync("what's next?", CancellationToken.None).ToListAsync(CancellationToken.None);
+        _ = await provider.StreamPromptAsync("what's next?", CancellationToken.None).ToListAsync(CancellationToken.None);
 
         // Assert.
         Assert.NotNull(capturedMessages);
         Assert.Equal(3, capturedMessages.Count);
-        Assert.IsType<SystemChatMessage>(capturedMessages[0]);
-        Assert.IsType<UserChatMessage>(capturedMessages[1]);
-        Assert.IsType<UserChatMessage>(capturedMessages[2]);
+        _ = Assert.IsType<SystemChatMessage>(capturedMessages[0]);
+        _ = Assert.IsType<UserChatMessage>(capturedMessages[1]);
+        _ = Assert.IsType<UserChatMessage>(capturedMessages[2]);
         Assert.Equal("system prompt", ((SystemChatMessage)capturedMessages[0]).Content[0].Text);
         Assert.Equal("hello", ((UserChatMessage)capturedMessages[1]).Content[0].Text);
         Assert.Equal("what's next?", ((UserChatMessage)capturedMessages[2]).Content[0].Text);
@@ -307,26 +307,26 @@ public class OpenAIProviderTests
         List<ChatMessage>? capturedMessages = null;
 
         Mock<ChatClient> mockClient = new();
-        mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
+        _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
             .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
             .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
 
         Mock<ISystemPromptService> systemPromptServiceMock = new();
-        systemPromptServiceMock.Setup(service => service.GetSystemPrompt()).Returns("system prompt");
-        
+        _ = systemPromptServiceMock.Setup(service => service.GetSystemPrompt()).Returns("system prompt");
+
         OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, systemPromptServiceMock.Object);
 
         // Act.
-        await provider.StreamPromptAsync("same prompt", CancellationToken.None).ToListAsync(CancellationToken.None);
+        _ = await provider.StreamPromptAsync("same prompt", CancellationToken.None).ToListAsync(CancellationToken.None);
 
         // Assert.
         Assert.NotNull(capturedMessages);
         Assert.Equal(2, capturedMessages!.Count);
-        Assert.IsType<SystemChatMessage>(capturedMessages[0]);
-        Assert.IsType<UserChatMessage>(capturedMessages[1]);
+        _ = Assert.IsType<SystemChatMessage>(capturedMessages[0]);
+        _ = Assert.IsType<UserChatMessage>(capturedMessages[1]);
         Assert.Equal("system prompt", ((SystemChatMessage)capturedMessages[0]).Content[0].Text);
         Assert.Equal("same prompt", ((UserChatMessage)capturedMessages[1]).Content[0].Text);
 
@@ -338,10 +338,10 @@ public class OpenAIProviderTests
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
 
         Mock<ISystemPromptService> systemPromptServiceMock = new();
-        systemPromptServiceMock.SetupSequence(service => service.GetSystemPrompt())
+        _ = systemPromptServiceMock.SetupSequence(service => service.GetSystemPrompt())
             .Returns("prompt one")
             .Returns("prompt two");
 
@@ -351,8 +351,8 @@ public class OpenAIProviderTests
         OpenAIProvider provider = new(mockClient.Object, historyConsumerMock.Object, systemPromptServiceMock.Object);
 
         // Act.
-        await provider.StreamPromptAsync("first call", CancellationToken.None).ToListAsync(CancellationToken.None);
-        await provider.StreamPromptAsync("second call", CancellationToken.None).ToListAsync(CancellationToken.None);
+        _ = await provider.StreamPromptAsync("first call", CancellationToken.None).ToListAsync(CancellationToken.None);
+        _ = await provider.StreamPromptAsync("second call", CancellationToken.None).ToListAsync(CancellationToken.None);
 
         // Assert.
         systemPromptServiceMock.Verify(service => service.GetSystemPrompt(), Times.Exactly(2));
@@ -363,7 +363,7 @@ public class OpenAIProviderTests
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
 
         List<StreamingChatCompletionUpdate> updates = CreateToolCallUpdatesWithEmptyContent();
 
@@ -371,7 +371,7 @@ public class OpenAIProviderTests
         List<IMessage> messages = await CollectProviderMessagesAsync(updates, historyConsumerMock.Object);
 
         // Assert.
-        Assert.Single(messages);
+        _ = Assert.Single(messages);
         OpenAIToolCallMessage toolCallMessage = Assert.IsType<OpenAIToolCallMessage>(messages[0]);
         Assert.NotEmpty(toolCallMessage.ToolName);
         Assert.NotEmpty(toolCallMessage.Arguments);
@@ -382,7 +382,7 @@ public class OpenAIProviderTests
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
 
         List<StreamingChatCompletionUpdate> updates = CreateStreamingChatToolCallUpdates(ChatFinishReason.ToolCalls);
 
@@ -406,7 +406,7 @@ public class OpenAIProviderTests
     {
         // Arrange.
         Mock<IHistoryConsumer> historyConsumerMock = new();
-        historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
+        _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns([]);
 
         List<StreamingChatCompletionUpdate> updates = CreateEmptyContentUpdateWithFinishReason(ChatFinishReason.Stop);
 
@@ -415,6 +415,6 @@ public class OpenAIProviderTests
 
         // Assert.
         Assert.Equal(updates.Count, messages.Count);
-        Assert.IsType<FinalAssistantOutputMessage>(messages[0]);
+        _ = Assert.IsType<FinalAssistantOutputMessage>(messages[0]);
     }
 }

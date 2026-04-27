@@ -1,4 +1,4 @@
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.Input;
 
 internal sealed class CommandParser
 {

@@ -1,14 +1,9 @@
 using System.Diagnostics;
 
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.Infrastructure;
 
 public record ProcessResult(int ExitCode, string Output, string Error);
-
-#region Exceptions
-
 public class ProcessKillException(string message, Exception? innerException = null) : Exception(message, innerException);
-
-#endregion
 
 public interface IProcessRunner
 {

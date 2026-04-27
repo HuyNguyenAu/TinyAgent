@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.Runtime.States;
 
 internal sealed class ParseInputStateHandler : IStateProcessor
 {
@@ -9,11 +9,8 @@ internal sealed class ParseInputStateHandler : IStateProcessor
 
     public ParseInputStateHandler(IInputService inputService, IPublisher messagePublisher)
     {
-        _inputService = inputService;
-        _messagePublisher = messagePublisher;
+        (_inputService, _messagePublisher) = (inputService, messagePublisher);
     }
-
-    public State State => State.ParseInput;
 
     public async IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {

@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging;
 using OpenAI;
 using OpenAI.Chat;
 using System.ClientModel;
@@ -10,14 +10,8 @@ class Program
     static void Main()
     {
         using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        ChatClient client = new(
-            "MODEL_NAME",
-            new ApiKeyCredential("local-no-key-needed"),
-            new OpenAIClientOptions { Endpoint = new Uri("http://127.0.0.1:8080/") }
-        );
-
+        ChatClient client = new("MODEL_NAME", new ApiKeyCredential("local-no-key-needed"), new OpenAIClientOptions { Endpoint = new Uri("http://127.0.0.1:8080/") });
         HistoryConsumer historyConsumer = new();
-        
         MessagePublisher messagePublisher = new();
         messagePublisher.Register(new ConsoleConsumer());
         messagePublisher.Register(historyConsumer);
@@ -26,12 +20,11 @@ class Program
         string skillsFolder = Path.Combine(rootFolder, "tiny_agent", "skills");
 
         ProcessRunner processRunner = new();
-        ISkillValidator skillValidator = new SkillValidator();
-        ISkillParser skillParser = new SkillParser();
-        ISkillCatalog skillCatalog = new SkillCatalog(skillsFolder, skillValidator, skillParser);
+        SkillValidator skillValidator = new();
+        SkillParser skillParser = new();
+        SkillCatalog skillCatalog = new(skillsFolder, skillValidator, skillParser);
         SkillExecutor skillExecutor = new(processRunner);
-        skillCatalog.DetectSkills();
-        SystemPromptService systemPromptService = new(skillCatalog);
+        ISystemPromptService systemPromptService = new SystemPromptService(skillCatalog);
 
         StateHandler handler = new(
             new InputService(),
@@ -49,7 +42,6 @@ class Program
         );
 
         using CancellationTokenSource cancellationTokenSource = new();
-
         try
         {
             orchestrator.RunAsync(cancellationTokenSource.Token).GetAwaiter().GetResult();
@@ -57,10 +49,6 @@ class Program
         catch (Exception e)
         {
             Console.WriteLine($"An error occurred: {e.Message}");
-        }
-        finally
-        {
-            cancellationTokenSource.Cancel();
         }
     }
 }

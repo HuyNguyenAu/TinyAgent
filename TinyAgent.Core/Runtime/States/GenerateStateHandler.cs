@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.Runtime.States;
 
 internal sealed class GenerateStateHandler : IStateProcessor
 {
@@ -9,11 +9,8 @@ internal sealed class GenerateStateHandler : IStateProcessor
 
     public GenerateStateHandler(IOpenAIProvider openAIProvider, IPublisher messagePublisher)
     {
-        _openAIProvider = openAIProvider;
-        _messagePublisher = messagePublisher;
+        (_openAIProvider, _messagePublisher) = (openAIProvider, messagePublisher);
     }
-
-    public State State => State.Generate;
 
     public async IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -24,39 +21,25 @@ internal sealed class GenerateStateHandler : IStateProcessor
 
         await foreach (IMessage streamMessage in _openAIProvider.StreamPromptAsync(promptMessage.Content, cancellationToken))
         {
-            IMessage? nextMessage = BuildGenerateResponse(streamMessage);
-
-            if (nextMessage is not null)
+            switch (streamMessage)
             {
-                yield return nextMessage;
+                case AssistantTextChunkMessage textChunk:
+                    _messagePublisher.Publish(textChunk);
+                    break;
+                case TextLengthLimitReachedMessage:
+                case FinalAssistantOutputMessage:
+                    _messagePublisher.Publish(streamMessage);
+                    yield return new GenerationCompletedMessage();
+                    break;
+                case OpenAIToolCallMessage toolCall:
+                    yield return new ToolInvocationMessage(toolCall.ToolName, toolCall.Arguments);
+                    break;
+                default:
+                    throw new UnsupportedStreamMessageException(
+                        streamMessage.GetType().Name,
+                        [nameof(AssistantTextChunkMessage), nameof(OpenAIToolCallMessage), nameof(TextLengthLimitReachedMessage), nameof(FinalAssistantOutputMessage)]
+                    );
             }
         }
-    }
-
-    private IMessage? BuildGenerateResponse(IMessage streamMessage)
-    {
-        return streamMessage switch
-        {
-            AssistantTextChunkMessage textChunk => HandleAssistantTextChunk(textChunk),
-            TextLengthLimitReachedMessage lengthLimit => HandleGenerateCompletion(lengthLimit),
-            FinalAssistantOutputMessage finalOutput => HandleGenerateCompletion(finalOutput),
-            OpenAIToolCallMessage toolCall => new ToolInvocationMessage(toolCall.ToolName, toolCall.Arguments),
-            _ => throw new UnsupportedStreamMessageException(
-                streamMessage.GetType().Name,
-                [nameof(AssistantTextChunkMessage), nameof(OpenAIToolCallMessage), nameof(TextLengthLimitReachedMessage), nameof(FinalAssistantOutputMessage)]
-            )
-        };
-    }
-
-    private IMessage? HandleAssistantTextChunk(AssistantTextChunkMessage textChunk)
-    {
-        _messagePublisher.Publish(textChunk);
-        return null;
-    }
-
-    private IMessage HandleGenerateCompletion(IMessage completionMessage)
-    {
-        _messagePublisher.Publish(completionMessage);
-        return new GenerationCompletedMessage();
     }
 }

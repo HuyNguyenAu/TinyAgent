@@ -1,4 +1,4 @@
-﻿namespace TinyAgent.Core;
+﻿namespace TinyAgent.Core.Input;
 
 public static class Command
 {
@@ -20,5 +20,8 @@ internal sealed class InputService : IInputService
         return Task.Run(() => Console.ReadLine() ?? string.Empty, cancellationToken);
     }
 
-    public bool TryParseCommand(string value, out string commandName) => CommandParser.TryParseCommand(value, out commandName);
+    public bool TryParseCommand(string value, out string commandName)
+    {
+        return CommandParser.TryParseCommand(value, out commandName);
+    }
 }

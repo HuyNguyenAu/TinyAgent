@@ -47,7 +47,7 @@ public class ProcessRunnerTests
         cancellationTokenSource.CancelAfter(TimeSpan.FromMilliseconds(500));
 
         // Act & Assert.
-        await Assert.ThrowsAsync<TaskCanceledException>(() => runner.RunAsync(fileName, arguments, cancellationTokenSource.Token));
+        _ = await Assert.ThrowsAsync<TaskCanceledException>(() => runner.RunAsync(fileName, arguments, cancellationTokenSource.Token));
     }
 
     private static (string fileName, string arguments) GetSuccessCommand()

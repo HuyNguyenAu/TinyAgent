@@ -1,12 +1,10 @@
 using System.Runtime.CompilerServices;
 
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.Runtime.States;
 
 internal sealed class IdleStateHandler(IInputService inputService) : IStateProcessor
 {
     private readonly IInputService _inputService = inputService;
-
-    public State State => State.Idle;
 
     public async IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {

@@ -1,7 +1,6 @@
 using AutoFixture;
 using Microsoft.Extensions.Logging;
 using Moq;
-using TinyAgent.Core;
 using Xunit;
 
 namespace TinyAgent.Tests;
@@ -49,8 +48,8 @@ public class AgentTests
         }
         catch (Exception e)
         {
-            Assert.IsType<MessageProcessingException>(e);
-            Assert.IsType<InvalidStateTransitionException>(e.InnerException);
+            _ = Assert.IsType<MessageProcessingException>(e);
+            _ = Assert.IsType<InvalidStateTransitionException>(e.InnerException);
         }
     }
 

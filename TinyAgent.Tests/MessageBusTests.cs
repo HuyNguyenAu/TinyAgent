@@ -30,7 +30,7 @@ public class MessageBusTests
         publisher.Publish(message);
 
         // Assert.
-        Assert.Single(consumer.ReceivedMessages);
+        _ = Assert.Single(consumer.ReceivedMessages);
         Assert.Same(message, consumer.ReceivedMessages[0]);
     }
 
@@ -39,7 +39,7 @@ public class MessageBusTests
     {
         // Arrange.
         IMessage message = new TextLengthLimitReachedMessage("limit reached");
-        
+
         TestConsumer firstConsumer = new();
         TestConsumer secondConsumer = new();
 
@@ -51,10 +51,10 @@ public class MessageBusTests
         publisher.Publish(message);
 
         // Assert.
-        Assert.Single(firstConsumer.ReceivedMessages);
+        _ = Assert.Single(firstConsumer.ReceivedMessages);
         Assert.Same(message, firstConsumer.ReceivedMessages[0]);
 
-        Assert.Single(secondConsumer.ReceivedMessages);
+        _ = Assert.Single(secondConsumer.ReceivedMessages);
         Assert.Same(message, secondConsumer.ReceivedMessages[0]);
     }
 }

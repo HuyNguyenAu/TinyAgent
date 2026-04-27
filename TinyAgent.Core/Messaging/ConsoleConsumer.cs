@@ -1,4 +1,4 @@
-namespace TinyAgent.Core;
+namespace TinyAgent.Core.Messaging;
 
 internal sealed class ConsoleConsumer : IConsumer
 {
