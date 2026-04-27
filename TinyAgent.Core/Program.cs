@@ -17,7 +17,7 @@ class Program
         messagePublisher.Register(historyConsumer);
 
         string rootFolder = AppDomain.CurrentDomain.BaseDirectory;
-        string skillsFolder = Path.Combine(rootFolder, "tiny_agent", "skills");
+        string skillsFolder = Path.Combine(rootFolder, "TinyAgent.Skills");
 
         ProcessRunner processRunner = new();
         SkillValidator skillValidator = new();
