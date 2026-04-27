@@ -2,81 +2,6 @@ using System.Text;
 
 namespace TinyAgent.Core;
 
-public interface IMessage;
-
-#region Publishers
-
-public interface IPublisher
-{
-    void Publish(IMessage message);
-    void Register(IConsumer consumers);
-}
-
-internal sealed class MessagePublisher : IPublisher
-{
-    private readonly List<IConsumer> _consumers = [];
-
-    public void Publish(IMessage message)
-    {
-        List<IConsumer> subscribers;
-        lock (_consumers)
-        {
-            subscribers = [.. _consumers];
-        }
-
-        subscribers.ForEach(subscriber => subscriber.OnMessage(message));
-    }
-
-    public void Register(IConsumer consumer)
-    {
-        lock (_consumers)
-        {
-            _consumers.Add(consumer);
-        }
-    }
-}
-
-#endregion
-
-#region Consumers
-
-public interface IConsumer
-{
-    void OnMessage(IMessage message);
-}
-
-internal sealed class ConsoleConsumer : IConsumer
-{
-    private bool isFirstAssistantChunk = true;
-
-    public void OnMessage(IMessage message)
-    {
-
-        switch (message)
-        {
-            case AssistantTextChunkMessage textChunkReceivedMessage:
-                if (isFirstAssistantChunk)
-                {
-                    Console.Write("Assistant: ");
-                    isFirstAssistantChunk = false;
-                }
-
-                Console.Write(textChunkReceivedMessage.Content);
-                break;
-            case TextLengthLimitReachedMessage lengthLimitReachedMessage:
-                isFirstAssistantChunk = true;
-
-                Console.WriteLine(lengthLimitReachedMessage.Content);
-                break;
-            case FinalAssistantOutputMessage finalOutputMessageReceived:
-                isFirstAssistantChunk = true;
-
-                Console.WriteLine(finalOutputMessageReceived.Content);
-                break;
-        }
-    }
-}
-
 public enum HistoryEntryRole
 {
     System,
@@ -178,5 +103,3 @@ internal sealed class HistoryConsumer : IHistoryConsumer
         _assistantBuffer.Clear();
     }
 }
-
-#endregion

@@ -26,13 +26,18 @@ class Program
         string skillsFolder = Path.Combine(rootFolder, "tiny_agent", "skills");
 
         ProcessRunner processRunner = new();
-        SkillService skillService = new(skillsFolder, processRunner);
-        SystemPromptService systemPromptService = new(skillService);
+        ISkillValidator skillValidator = new SkillValidator();
+        ISkillParser skillParser = new SkillParser();
+        ISkillCatalog skillCatalog = new SkillCatalog(skillsFolder, skillValidator, skillParser);
+        SkillExecutor skillExecutor = new(processRunner);
+        skillCatalog.DetectSkills();
+        SystemPromptService systemPromptService = new(skillCatalog);
 
         StateHandler handler = new(
             new InputService(),
             new OpenAIProvider(client, historyConsumer, systemPromptService),
-            skillService,
+            skillCatalog,
+            skillExecutor,
             messagePublisher,
             loggerFactory.CreateLogger<StateHandler>()
         );

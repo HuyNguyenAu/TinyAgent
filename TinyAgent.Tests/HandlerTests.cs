@@ -22,12 +22,14 @@ public class HandlerTests
         inputProviderMock.Setup(provider => provider.GetUserInputAsync(It.IsAny<CancellationToken>())).ReturnsAsync(expectedInput);
 
         Mock<IOpenAIProvider> openAIProviderMock = new();
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Idle, new InitialMessage(), cancellationToken).ToArrayAsync(cancellationToken);
@@ -58,12 +60,14 @@ public class HandlerTests
         Mock<IInputService> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.TryParseCommand(It.IsAny<string>(), out expectedCommand)).Returns(true);
 
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.ParseInput, inputReceivedMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -93,13 +97,15 @@ public class HandlerTests
         Mock<IInputService> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.TryParseCommand(It.IsAny<string>(), out It.Ref<string>.IsAny)).Returns(false);
 
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         UserInputMessage inputReceivedMessage = new(Content: _fixture.Create<string>());
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.ParseInput, inputReceivedMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -124,13 +130,15 @@ public class HandlerTests
         Mock<IInputService> inputProviderMock = new();
         inputProviderMock.Setup(provider => provider.TryParseCommand(It.IsAny<string>(), out It.Ref<string>.IsAny)).Returns(true);
 
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         InitialMessage emptyMessage = new();
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act & Assert.
         await Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(State.ParseInput, emptyMessage, cancellationToken).ToArrayAsync(cancellationToken));
@@ -157,12 +165,14 @@ public class HandlerTests
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -188,12 +198,14 @@ public class HandlerTests
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<ILogger<StateHandler>> loggerMock = new();
         Mock<IPublisher> messagePublisherMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -220,12 +232,14 @@ public class HandlerTests
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -252,12 +266,14 @@ public class HandlerTests
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -280,12 +296,14 @@ public class HandlerTests
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act & Assert.
         await Assert.ThrowsAsync<ArgumentException>(async () => await handler.HandleAsync(State.Generate, emptyMessage, cancellationToken).ToArrayAsync(cancellationToken));
@@ -306,12 +324,14 @@ public class HandlerTests
         openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .Returns(expectedMessages.ToAsyncEnumerable());
 
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act & Assert.
         await Assert.ThrowsAsync<UnsupportedStreamMessageException>(async () => await handler.HandleAsync(State.Generate, promptMessage, cancellationToken).ToArrayAsync(cancellationToken));
@@ -328,12 +348,14 @@ public class HandlerTests
         // Arrange.
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
-        Mock<ISkillService> skillServiceMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act & Assert.
         await Assert.ThrowsAsync<UnsupportedStateException>(async () => await handler.HandleAsync((State)999, new InitialMessage(), cancellationToken).ToArrayAsync(cancellationToken));
@@ -356,15 +378,17 @@ public class HandlerTests
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
 
-        Mock<ISkillService> skillServiceMock = new();
-        skillServiceMock.Setup(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(expectedResultContent);
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
+        mockProcessRunner.Setup(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProcessResult(0, expectedResultContent, ""));
 
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.InvokeTool, toolInvocationMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -389,15 +413,17 @@ public class HandlerTests
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
 
-        Mock<ISkillService> skillServiceMock = new();
-        skillServiceMock.Setup(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
+        mockProcessRunner.Setup(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new SkillExecutionException(errorReason));
 
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.InvokeTool, toolInvocationMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -421,15 +447,17 @@ public class HandlerTests
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
 
-        Mock<ISkillService> skillServiceMock = new();
-        skillServiceMock.Setup(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
+        mockProcessRunner.Setup(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new Exception("generic failure"));
 
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.InvokeTool, toolInvocationMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -437,7 +465,7 @@ public class HandlerTests
         // Assert.
         Assert.Single(messages);
         Assert.IsType<ToolInvocationErrorMessage>(messages[0]);
-        Assert.Equal("Error executing skill: generic failure", ((ToolInvocationErrorMessage)messages[0]).Reason);
+        Assert.Equal("Error executing skill: An unexpected error occurred during skill execution.", ((ToolInvocationErrorMessage)messages[0]).Reason);
 
         inputProviderMock.VerifyNoOtherCalls();
         openAIProviderMock.VerifyNoOtherCalls();
@@ -454,14 +482,16 @@ public class HandlerTests
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
 
-        Mock<ISkillService> skillServiceMock = new();
-        skillServiceMock.Setup(service => service.GetSkill(skill.Name)).Returns(skill);
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
+        skillCatalogMock.Setup(catalog => catalog.GetSkill(skill.Name)).Returns(skill);
 
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.InvokeTool, toolInvocationMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -471,7 +501,7 @@ public class HandlerTests
         Assert.IsType<ToolInvocationResultMessage>(messages[0]);
         Assert.Equal(skill.Body, ((ToolInvocationResultMessage)messages[0]).Content);
 
-        skillServiceMock.Verify(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
+        mockProcessRunner.Verify(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
         inputProviderMock.VerifyNoOtherCalls();
         openAIProviderMock.VerifyNoOtherCalls();
         messagePublisherMock.VerifyNoOtherCalls();
@@ -487,14 +517,16 @@ public class HandlerTests
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
 
-        Mock<ISkillService> skillServiceMock = new();
-        skillServiceMock.Setup(service => service.GetSkill(It.IsAny<string>())).Returns(null as SkillMessage);
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
+        skillCatalogMock.Setup(catalog => catalog.GetSkill(It.IsAny<string>())).Returns(null as SkillMessage);
 
         Mock<IPublisher> messagePublisherMock = new();
         Mock<ILogger<StateHandler>> loggerMock = new();
 
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
-        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillServiceMock.Object, messagePublisherMock.Object, loggerMock.Object);
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
 
         // Act.
         IMessage[] messages = await handler.HandleAsync(State.InvokeTool, toolInvocationMessage, cancellationToken).ToArrayAsync(cancellationToken);
@@ -504,7 +536,7 @@ public class HandlerTests
         Assert.IsType<ToolInvocationResultMessage>(messages[0]);
         Assert.Equal($"Skill '{skillName}' not found.", ((ToolInvocationResultMessage)messages[0]).Content);
 
-        skillServiceMock.Verify(service => service.ExecuteSkillAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
+        mockProcessRunner.Verify(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
         inputProviderMock.VerifyNoOtherCalls();
         openAIProviderMock.VerifyNoOtherCalls();
         messagePublisherMock.VerifyNoOtherCalls();

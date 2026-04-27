@@ -5,11 +5,11 @@ public interface ISystemPromptService
     string GetSystemPrompt();
 }
 
-internal sealed class SystemPromptService(ISkillService skillService) : ISystemPromptService
+internal sealed class SystemPromptService(ISkillCatalog skillCatalog) : ISystemPromptService
 {
     public string GetSystemPrompt()
     {
-        SkillMessage[] skills = skillService.DetectSkills();
+        SkillMessage[] skills = skillCatalog.DetectSkills();
 
         IEnumerable<string> skillEntries = skills.SelectMany(skill => new[]
         {

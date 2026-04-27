@@ -32,10 +32,10 @@ public class SystemPromptServiceTests
             )
         };
 
-        Mock<ISkillService> mockSkillService = new();
-        mockSkillService.Setup(service => service.DetectSkills()).Returns(detectedSkills);
+        Mock<ISkillCatalog> mockSkillCatalog = new();
+        mockSkillCatalog.Setup(service => service.DetectSkills()).Returns(detectedSkills);
 
-        SystemPromptService promptService = new(mockSkillService.Object);
+        SystemPromptService promptService = new(mockSkillCatalog.Object);
 
         // Act.
         string prompt = promptService.GetSystemPrompt();
@@ -54,17 +54,17 @@ public class SystemPromptServiceTests
         Assert.Contains("Current date:", prompt);
         Assert.Contains("Current working directory:", prompt);
 
-        mockSkillService.Verify(service => service.DetectSkills(), Times.Once);
+        mockSkillCatalog.Verify(service => service.DetectSkills(), Times.Once);
     }
 
     [Fact]
     public void GetSystemPrompt_When_NoSkillsDetected_Should_ReturnEmptyAvailableSkillsSection()
     {
         // Arrange.
-        Mock<ISkillService> mockSkillService = new();
-        mockSkillService.Setup(service => service.DetectSkills()).Returns(Array.Empty<SkillMessage>());
+        Mock<ISkillCatalog> mockSkillCatalog = new();
+        mockSkillCatalog.Setup(service => service.DetectSkills()).Returns(Array.Empty<SkillMessage>());
 
-        SystemPromptService promptService = new(mockSkillService.Object);
+        SystemPromptService promptService = new(mockSkillCatalog.Object);
 
         // Act.
         string prompt = promptService.GetSystemPrompt();
@@ -75,6 +75,7 @@ public class SystemPromptServiceTests
         Assert.DoesNotContain("<skill>", prompt);
         Assert.Contains("Current date:", prompt);
         Assert.Contains("Current working directory:", prompt);
-        mockSkillService.Verify(service => service.DetectSkills(), Times.Once);
+       
+        mockSkillCatalog.Verify(service => service.DetectSkills(), Times.Once);
     }
 }

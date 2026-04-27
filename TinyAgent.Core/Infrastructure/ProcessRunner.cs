@@ -60,10 +60,6 @@ public class ProcessRunner : IProcessRunner
             throw;
         }
 
-        return new ProcessResult(
-            process.ExitCode,
-            await outputTask,
-            await errorTask
-        );
+        return new ProcessResult(process.ExitCode, await outputTask, await errorTask);
     }
 }
