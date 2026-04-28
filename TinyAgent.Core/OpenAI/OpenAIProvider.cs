@@ -12,16 +12,16 @@ public sealed record OpenAIToolCallMessage(string ToolName, string Arguments) : 
 
 public interface IOpenAIProvider
 {
-    IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, CancellationToken cancellationToken);
+    IAsyncEnumerable<IMessage> StreamPromptAsync(string? prompt, CancellationToken cancellationToken);
 }
 
 internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer historyConsumer, ISystemPromptService systemPromptService) : IOpenAIProvider
 {
-    public async IAsyncEnumerable<IMessage> StreamPromptAsync(string prompt, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<IMessage> StreamPromptAsync(string? prompt, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        IReadOnlyList<ChatMessage> chatMessages = ChatHistoryBuilder.Build(historyConsumer.GetHistory(), prompt, systemPromptService.GetSystemPrompt());
-        IReadOnlyList<ChatTool> tools = SkillToolMapper.BuildTools(systemPromptService.GetAvailableSkills());
-        ChatCompletionOptions options =  new();
+        ChatMessage[] chatMessages = ChatHistoryBuilder.Build(historyConsumer.GetHistory(), prompt, systemPromptService.GetSystemPrompt());
+        ChatTool[] tools = SkillToolMapper.BuildTools(systemPromptService.GetAvailableSkills());
+        ChatCompletionOptions options = new();
 
         foreach (ChatTool tool in tools)
         {

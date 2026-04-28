@@ -14,12 +14,14 @@ internal sealed class GenerateStateHandler : IStateProcessor
 
     public async IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        if (incomingMessage is not PromptRequestMessage promptMessage)
+        string? prompt = incomingMessage switch
         {
-            throw new ArgumentException($"Expected message of type {nameof(PromptRequestMessage)} but received {incomingMessage.GetType().Name}");
-        }
+            PromptRequestMessage promptMessage => promptMessage.Content,
+            RetryMessage retryMessage => null,
+            _ => throw new ArgumentException($"Expected message of type {nameof(PromptRequestMessage)} or {nameof(RetryMessage)} but received {incomingMessage.GetType().Name}")
+        };
 
-        await foreach (IMessage streamMessage in _openAIProvider.StreamPromptAsync(promptMessage.Content, cancellationToken))
+        await foreach (IMessage streamMessage in _openAIProvider.StreamPromptAsync(prompt, cancellationToken))
         {
             switch (streamMessage)
             {

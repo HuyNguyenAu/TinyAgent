@@ -169,7 +169,7 @@ public class OpenAIProviderTests
     public async Task StreamPromptAsync_When_History_Is_Provided_Should_Send_History_As_ChatMessages()
     {
         // Arrange.
-        IReadOnlyList<HistoryEntry> history = [
+        HistoryEntry[] history = [
             new HistoryEntry(HistoryEntryRole.User, "hello"),
             new HistoryEntry(HistoryEntryRole.Assistant, "hi there")
         ];
@@ -182,7 +182,7 @@ public class OpenAIProviderTests
 
         Mock<ChatClient> mockClient = new();
         _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
-                  .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
+                  .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = [.. messages])
                   .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         Mock<ISystemPromptService> systemPromptServiceMock = new();
@@ -212,7 +212,7 @@ public class OpenAIProviderTests
     public async Task StreamPromptAsync_When_DeveloperAndToolHistoryIsProvided_Should_Map_Roles_Correctly()
     {
         // Arrange.
-        IReadOnlyList<HistoryEntry> history = [
+        HistoryEntry[] history = [
             new HistoryEntry(HistoryEntryRole.Developer, "developer instructions"),
             new HistoryEntry(HistoryEntryRole.ToolResult, "tool result text"),
             new HistoryEntry(HistoryEntryRole.ToolError, "tool error text")
@@ -223,7 +223,7 @@ public class OpenAIProviderTests
 
         Mock<ChatClient> mockClient = new();
         _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
-            .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
+            .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = [.. messages])
             .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         Mock<IHistoryConsumer> historyConsumerMock = new();
@@ -257,7 +257,7 @@ public class OpenAIProviderTests
     public async Task StreamPromptAsync_When_SkillsAreDetected_Should_Register_Skills_As_OpenAI_Tools()
     {
         // Arrange.
-        IReadOnlyList<HistoryEntry> history = [];
+        HistoryEntry[] history = [];
 
         Mock<IHistoryConsumer> historyConsumerMock = new();
         _ = historyConsumerMock.Setup(consumer => consumer.GetHistory()).Returns(history);
@@ -301,7 +301,7 @@ public class OpenAIProviderTests
     public async Task StreamPromptAsync_When_SystemHistoryIsProvided_Should_Ignore_SystemHistoryEntries()
     {
         // Arrange.
-        IReadOnlyList<HistoryEntry> history = [
+        HistoryEntry[] history = [
             new HistoryEntry(HistoryEntryRole.System, "hidden instructions"),
             new HistoryEntry(HistoryEntryRole.User, "hello")
         ];
@@ -311,7 +311,7 @@ public class OpenAIProviderTests
 
         Mock<ChatClient> mockClient = new();
         _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
-            .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
+            .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = [.. messages])
             .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         Mock<IHistoryConsumer> historyConsumerMock = new();
@@ -342,7 +342,7 @@ public class OpenAIProviderTests
     public async Task StreamPromptAsync_When_LastHistoryUserPromptMatchesPrompt_Should_Not_Duplicate_Prompt()
     {
         // Arrange.
-        IReadOnlyList<HistoryEntry> history = [
+        HistoryEntry[] history = [
             new HistoryEntry(HistoryEntryRole.User, "same prompt")
         ];
 
@@ -351,7 +351,7 @@ public class OpenAIProviderTests
 
         Mock<ChatClient> mockClient = new();
         _ = mockClient.Setup(c => c.CompleteChatStreamingAsync(It.IsAny<IEnumerable<ChatMessage>>(), null, It.IsAny<CancellationToken>()))
-            .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = messages.ToList())
+            .Callback<IEnumerable<ChatMessage>, ChatCompletionOptions?, CancellationToken>((messages, _, _) => capturedMessages = [.. messages])
             .Returns(AsyncCollectionResult<StreamingChatCompletionUpdate>.FromPages([updates]));
 
         Mock<IHistoryConsumer> historyConsumerMock = new();

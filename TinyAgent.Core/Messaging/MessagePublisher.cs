@@ -20,6 +20,7 @@ internal sealed class MessagePublisher : IPublisher
     public void Publish(IMessage message)
     {
         IConsumer[] subscribers;
+
         lock (_consumers)
         {
             subscribers = [.. _consumers];

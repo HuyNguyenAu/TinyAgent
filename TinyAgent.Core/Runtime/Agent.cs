@@ -4,7 +4,7 @@ namespace TinyAgent.Core.Runtime;
 
 public enum State { Idle, ParseInput, ExecuteCommand, Generate, InvokeTool, HandleError, Panic, Terminated }
 
-public sealed class InvalidStateTransitionException(State currentState, string type, IReadOnlyList<string> expectedTypes)
+public sealed class InvalidStateTransitionException(State currentState, string type, string[] expectedTypes)
     : Exception($"Failed to transition from state {currentState} with message {type}. Expected: {string.Join(", ", expectedTypes)}");
 public sealed class MessageProcessingException(State currentState, IMessage message, Exception? inner = null)
     : Exception($"Failed to process message {message.GetType().Name} in state {currentState}", inner);
@@ -16,8 +16,8 @@ public sealed record CommandExecutionCompletedMessage() : IMessage;
 public sealed record ToolInvocationMessage(string Name, string Arguments) : IMessage;
 public sealed record ToolInvocationResultMessage(string Content) : IMessage;
 public sealed record ToolInvocationErrorMessage(string Reason) : IMessage;
-public sealed record RetryMessage() : IMessage;
-public sealed record AbortMessage() : IMessage;
+public sealed record RetryMessage(string Reason) : IMessage;
+public sealed record AbortMessage(string Reason) : IMessage;
 public sealed record GenerationCompletedMessage() : IMessage;
 public sealed record CommandErrorMessage(Exception Exception) : IMessage;
 public sealed record RebootMessage() : IMessage;

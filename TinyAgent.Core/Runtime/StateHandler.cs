@@ -13,18 +13,21 @@ public interface IStateHandler
 
 internal sealed class StateHandler : IStateHandler
 {
-    private readonly IReadOnlyDictionary<State, IStateProcessor> _processors;
+    private readonly Dictionary<State, IStateProcessor> _processors;
+    private readonly HandleErrorStateHandler _errorStateHandler;
     private readonly ILogger<StateHandler> _logger;
 
     public StateHandler(IInputService inputService, IOpenAIProvider openAIProvider, ISkillCatalog skillCatalog, SkillExecutor skillExecutor, IPublisher messagePublisher, ILogger<StateHandler> logger)
     {
         _logger = logger;
+        _errorStateHandler = new HandleErrorStateHandler(messagePublisher);
         _processors = new Dictionary<State, IStateProcessor>
         {
             [State.Idle] = new IdleStateHandler(inputService),
             [State.ParseInput] = new ParseInputStateHandler(inputService, messagePublisher),
             [State.Generate] = new GenerateStateHandler(openAIProvider, messagePublisher),
-            [State.InvokeTool] = new InvokeToolStateHandler(skillCatalog, skillExecutor)
+            [State.InvokeTool] = new InvokeToolStateHandler(skillCatalog, skillExecutor),
+            [State.HandleError] = _errorStateHandler
         };
     }
 
@@ -33,6 +36,11 @@ internal sealed class StateHandler : IStateHandler
         if (_logger.IsEnabled(LogLevel.Debug))
         {
             _logger.LogDebug("Handling state: {State}", state);
+        }
+
+        if (incomingMessage is AbortMessage || (state == State.Generate && incomingMessage is ToolInvocationResultMessage))
+        {
+            _errorStateHandler.Reset();
         }
 
         return !_processors.TryGetValue(state, out IStateProcessor? processor)

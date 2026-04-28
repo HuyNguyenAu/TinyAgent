@@ -72,7 +72,7 @@ public class HistoryConsumerTests
         historyConsumer.OnMessage(new ToolInvocationErrorMessage(toolError));
 
         // Assert.
-        Assert.Equal(3, historyConsumer.GetHistory().Count);
+        Assert.Equal(3, historyConsumer.GetHistory().Length);
 
         HistoryEntry requestEntry = historyConsumer.GetHistory()[0];
 

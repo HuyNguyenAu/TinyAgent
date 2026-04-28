@@ -4,7 +4,7 @@ namespace TinyAgent.Core.OpenAI;
 
 internal static class ChatHistoryBuilder
 {
-    public static IReadOnlyList<ChatMessage> Build(IReadOnlyList<HistoryEntry> history, string prompt, string systemPrompt)
+    public static ChatMessage[] Build(HistoryEntry[] history, string? prompt, string systemPrompt)
     {
         List<ChatMessage> messages = [];
 
@@ -31,6 +31,6 @@ internal static class ChatHistoryBuilder
             messages.Add(new UserChatMessage(prompt));
         }
 
-        return messages;
+        return [.. messages];
     }
 }

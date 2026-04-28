@@ -45,5 +45,8 @@ internal sealed class SystemPromptService(ISkillCatalog skillCatalog) : ISystemP
         ]));
     }
 
-    public SkillMessage[] GetAvailableSkills() => _skills;
+    public SkillMessage[] GetAvailableSkills()
+    {
+        return _skills;
+    }
 }

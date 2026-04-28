@@ -5,7 +5,7 @@ namespace TinyAgent.Core.Messaging;
 public enum HistoryEntryRole { System, Assistant, User, Developer, ToolCall, ToolResult, ToolError }
 public sealed record HistoryEntry(HistoryEntryRole Role, string Content, string? ToolName = null, string? ToolArguments = null);
 
-public interface IHistoryConsumer : IConsumer { IReadOnlyList<HistoryEntry> GetHistory(); }
+public interface IHistoryConsumer : IConsumer { HistoryEntry[] GetHistory(); }
 
 internal sealed class HistoryConsumer : IHistoryConsumer
 {
@@ -13,7 +13,7 @@ internal sealed class HistoryConsumer : IHistoryConsumer
     private readonly StringBuilder _assistantBuffer = new();
     private readonly Lock _sync = new();
 
-    public IReadOnlyList<HistoryEntry> GetHistory()
+    public HistoryEntry[] GetHistory()
     {
         lock (_sync)
         {

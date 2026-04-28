@@ -27,11 +27,11 @@ internal static class OpenAIResponseMapper
                 && part == update.ContentUpdate.LastOrDefault();
     }
 
-    public static IEnumerable<IMessage> BuildFinishMessages(StreamingChatCompletionUpdate update, Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls)
+    public static IMessage[] BuildFinishMessages(StreamingChatCompletionUpdate update, Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls)
     {
         return update.FinishReason switch
         {
-            ChatFinishReason.ToolCalls => toolCalls.Values.Select(toolCall => new OpenAIToolCallMessage(toolCall.Name.ToString(), toolCall.Args.ToString()) as IMessage),
+            ChatFinishReason.ToolCalls => [.. toolCalls.Values.Select(toolCall => new OpenAIToolCallMessage(toolCall.Name.ToString(), toolCall.Args.ToString()) as IMessage)],
             ChatFinishReason.Length => [new TextLengthLimitReachedMessage(update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty)],
             ChatFinishReason.Stop => [new FinalAssistantOutputMessage(update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty)],
             _ => []
