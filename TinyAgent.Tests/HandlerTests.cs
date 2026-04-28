@@ -372,7 +372,7 @@ public class HandlerTests
     {
         // Arrange.
         string expectedResultContent = _fixture.Create<string>();
-        ToolInvocationMessage toolInvocationMessage = new(_fixture.Create<string>(), _fixture.Create<string>());
+        ToolInvocationMessage toolInvocationMessage = new(_fixture.Create<string>(), _fixture.Create<string>(), _fixture.Create<string>());
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -396,6 +396,7 @@ public class HandlerTests
         _ = Assert.Single(messages);
         _ = Assert.IsType<ToolInvocationResultMessage>(messages[0]);
         Assert.Equal(expectedResultContent, ((ToolInvocationResultMessage)messages[0]).Content);
+        Assert.Equal(toolInvocationMessage.ToolId, ((ToolInvocationResultMessage)messages[0]).ToolId);
 
         inputProviderMock.VerifyNoOtherCalls();
         openAIProviderMock.VerifyNoOtherCalls();
@@ -407,7 +408,7 @@ public class HandlerTests
     {
         // Arrange.
         string errorReason = _fixture.Create<string>();
-        ToolInvocationMessage toolInvocationMessage = new(_fixture.Create<string>(), _fixture.Create<string>());
+        ToolInvocationMessage toolInvocationMessage = new(_fixture.Create<string>(), _fixture.Create<string>(), _fixture.Create<string>());
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -431,6 +432,7 @@ public class HandlerTests
         _ = Assert.Single(messages);
         _ = Assert.IsType<ToolInvocationErrorMessage>(messages[0]);
         Assert.Equal($"Error executing skill: {errorReason}", ((ToolInvocationErrorMessage)messages[0]).Reason);
+        Assert.Equal(toolInvocationMessage.ToolId, ((ToolInvocationErrorMessage)messages[0]).ToolId);
 
         inputProviderMock.VerifyNoOtherCalls();
         openAIProviderMock.VerifyNoOtherCalls();
@@ -441,7 +443,7 @@ public class HandlerTests
     public async Task HandleAsync_When_InvokeToolState_Throws_GenericException_Should_Return_ToolInvocationErrorMessage()
     {
         // Arrange.
-        ToolInvocationMessage toolInvocationMessage = new(_fixture.Create<string>(), _fixture.Create<string>());
+        ToolInvocationMessage toolInvocationMessage = new(_fixture.Create<string>(), _fixture.Create<string>(), _fixture.Create<string>());
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -465,6 +467,7 @@ public class HandlerTests
         _ = Assert.Single(messages);
         _ = Assert.IsType<ToolInvocationErrorMessage>(messages[0]);
         Assert.Equal("Error executing skill: An unexpected error occurred during skill execution.", ((ToolInvocationErrorMessage)messages[0]).Reason);
+        Assert.Equal(toolInvocationMessage.ToolId, ((ToolInvocationErrorMessage)messages[0]).ToolId);
 
         inputProviderMock.VerifyNoOtherCalls();
         openAIProviderMock.VerifyNoOtherCalls();
@@ -476,7 +479,7 @@ public class HandlerTests
     {
         // Arrange.
         SkillMessage skill = new("read-file", "Read a file.", Path.Combine("skills", "read-file", "SKILL.md"), null, null, null, "# Read File Skill\nUse this skill to read a file content.");
-        ToolInvocationMessage toolInvocationMessage = new(skill.Name, string.Empty);
+        ToolInvocationMessage toolInvocationMessage = new(_fixture.Create<string>(), skill.Name, string.Empty);
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -499,6 +502,7 @@ public class HandlerTests
         _ = Assert.Single(messages);
         _ = Assert.IsType<ToolInvocationResultMessage>(messages[0]);
         Assert.Equal(skill.Body, ((ToolInvocationResultMessage)messages[0]).Content);
+        Assert.Equal(toolInvocationMessage.ToolId, ((ToolInvocationResultMessage)messages[0]).ToolId);
 
         mockProcessRunner.Verify(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
         inputProviderMock.VerifyNoOtherCalls();
@@ -511,7 +515,7 @@ public class HandlerTests
     {
         // Arrange.
         string skillName = _fixture.Create<string>();
-        ToolInvocationMessage toolInvocationMessage = new(skillName, string.Empty);
+        ToolInvocationMessage toolInvocationMessage = new(_fixture.Create<string>(), skillName, string.Empty);
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -534,6 +538,7 @@ public class HandlerTests
         _ = Assert.Single(messages);
         _ = Assert.IsType<ToolInvocationResultMessage>(messages[0]);
         Assert.Equal($"Skill '{skillName}' not found.", ((ToolInvocationResultMessage)messages[0]).Content);
+        Assert.Equal(toolInvocationMessage.ToolId, ((ToolInvocationResultMessage)messages[0]).ToolId);
 
         mockProcessRunner.Verify(runner => runner.RunAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never());
         inputProviderMock.VerifyNoOtherCalls();
@@ -546,7 +551,7 @@ public class HandlerTests
     {
         // Arrange.
         string errorReason = _fixture.Create<string>();
-        ToolInvocationErrorMessage errorMessage = new(errorReason);
+        ToolInvocationErrorMessage errorMessage = new(_fixture.Create<string>(), errorReason);
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();
@@ -574,7 +579,7 @@ public class HandlerTests
     {
         // Arrange.
         string errorReason = _fixture.Create<string>();
-        ToolInvocationErrorMessage errorMessage = new(errorReason);
+        ToolInvocationErrorMessage errorMessage = new(_fixture.Create<string>(), errorReason);
 
         Mock<IInputService> inputProviderMock = new();
         Mock<IOpenAIProvider> openAIProviderMock = new();

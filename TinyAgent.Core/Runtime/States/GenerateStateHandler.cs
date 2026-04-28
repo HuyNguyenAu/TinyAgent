@@ -34,7 +34,7 @@ internal sealed class GenerateStateHandler : IStateProcessor
                     yield return new GenerationCompletedMessage();
                     break;
                 case OpenAIToolCallMessage toolCall:
-                    yield return new ToolInvocationMessage(toolCall.ToolName, toolCall.Arguments);
+                    yield return new ToolInvocationMessage(toolCall.ToolId, toolCall.ToolName, toolCall.Arguments);
                     break;
                 default:
                     throw new UnsupportedStreamMessageException(

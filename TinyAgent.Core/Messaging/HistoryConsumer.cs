@@ -3,7 +3,7 @@ using System.Text;
 namespace TinyAgent.Core.Messaging;
 
 public enum HistoryEntryRole { System, Assistant, User, Developer, ToolCall, ToolResult, ToolError }
-public sealed record HistoryEntry(HistoryEntryRole Role, string Content, string? ToolName = null, string? ToolArguments = null);
+public sealed record HistoryEntry(HistoryEntryRole Role, string Content, string? ToolId = null, string? ToolName = null, string? ToolArguments = null);
 
 public interface IHistoryConsumer : IConsumer { HistoryEntry[] GetHistory(); }
 
@@ -44,13 +44,13 @@ internal sealed class HistoryConsumer : IHistoryConsumer
                     break;
                 case OpenAIToolCallMessage call:
                     CommitAssistantBuffer();
-                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolCall, call.Arguments, call.ToolName, call.Arguments));
+                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolCall, call.Arguments, call.ToolId, call.ToolName, call.Arguments));
                     break;
                 case ToolInvocationResultMessage result:
-                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolResult, result.Content));
+                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolResult, result.Content, result.ToolId));
                     break;
                 case ToolInvocationErrorMessage error:
-                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolError, error.Reason));
+                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolError, error.Reason, error.ToolId));
                     break;
             }
         }
@@ -58,12 +58,10 @@ internal sealed class HistoryConsumer : IHistoryConsumer
 
     private void CommitAssistantBuffer()
     {
-        if (_assistantBuffer.Length == 0)
+        if (_assistantBuffer.Length > 0)
         {
-            return;
+            _entries.Add(new HistoryEntry(HistoryEntryRole.Assistant, _assistantBuffer.ToString()));
+            _ = _assistantBuffer.Clear();
         }
-
-        _entries.Add(new HistoryEntry(HistoryEntryRole.Assistant, _assistantBuffer.ToString()));
-        _ = _assistantBuffer.Clear();
     }
 }

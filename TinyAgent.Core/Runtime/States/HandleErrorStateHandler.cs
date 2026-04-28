@@ -18,12 +18,12 @@ internal sealed class HandleErrorStateHandler(IPublisher messagePublisher, int r
         if (_retryCount < _retryLimit)
         {
             _retryCount++;
-            _messagePublisher.Publish(new ToolInvocationErrorMessage($"Retrying after error: {errorMessage.Reason}"));
+            _messagePublisher.Publish(new ToolInvocationErrorMessage(errorMessage.ToolId, $"Retrying after error: {errorMessage.Reason}"));
             yield return new RetryMessage(errorMessage.Reason);
             yield break;
         }
 
-        _messagePublisher.Publish(new ToolInvocationErrorMessage($"Aborting after error: {errorMessage.Reason}"));
+        _messagePublisher.Publish(new ToolInvocationErrorMessage(errorMessage.ToolId, $"Aborting after error: {errorMessage.Reason}"));
         yield return new AbortMessage(errorMessage.Reason);
         _retryCount = 0;
     }

@@ -17,9 +17,9 @@ internal static class ChatHistoryBuilder
             {
                 HistoryEntryRole.User => new UserChatMessage(entry.Content),
                 HistoryEntryRole.Assistant => new AssistantChatMessage(entry.Content),
-                HistoryEntryRole.ToolCall when entry.ToolName is not null => new ToolChatMessage(entry.ToolName, entry.ToolArguments ?? entry.Content),
-                HistoryEntryRole.ToolResult => new AssistantChatMessage(entry.Content),
-                HistoryEntryRole.ToolError => new AssistantChatMessage(entry.Content),
+                HistoryEntryRole.ToolCall => new ToolChatMessage(entry.ToolId, entry.ToolName, entry.ToolArguments),
+                HistoryEntryRole.ToolResult => new ToolChatMessage(entry.ToolId, entry.Content),
+                HistoryEntryRole.ToolError => new ToolChatMessage(entry.ToolId, entry.Content),
                 _ => null
             })
             .Where(chatMessage => chatMessage is not null)

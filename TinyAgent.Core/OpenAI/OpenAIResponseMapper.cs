@@ -5,12 +5,17 @@ namespace TinyAgent.Core.OpenAI;
 
 internal static class OpenAIResponseMapper
 {
-    public static void UpdateToolCalls(Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls, StreamingChatToolCallUpdate toolUpdate)
+    public static void UpdateToolCalls(Dictionary<int, (string ToolId, StringBuilder Name, StringBuilder Args)> toolCalls, StreamingChatToolCallUpdate toolUpdate)
     {
-        if (!toolCalls.TryGetValue(toolUpdate.Index, out (StringBuilder Name, StringBuilder Args) toolCall))
+        if (!toolCalls.TryGetValue(toolUpdate.Index, out (string ToolId, StringBuilder Name, StringBuilder Args) toolCall))
         {
-            toolCall = (new StringBuilder(), new StringBuilder());
+            toolCall = (string.Empty, new StringBuilder(), new StringBuilder());
             toolCalls[toolUpdate.Index] = toolCall;
+        }
+
+        if (!string.IsNullOrEmpty(toolUpdate.ToolCallId))
+        {
+            toolCall.ToolId = toolUpdate.ToolCallId;
         }
 
         if (!string.IsNullOrEmpty(toolUpdate.FunctionName) && toolCall.Name.Length == 0)
@@ -27,11 +32,11 @@ internal static class OpenAIResponseMapper
                 && part == update.ContentUpdate.LastOrDefault();
     }
 
-    public static IMessage[] BuildFinishMessages(StreamingChatCompletionUpdate update, Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls)
+    public static IMessage[] BuildFinishMessages(StreamingChatCompletionUpdate update, Dictionary<int, (string ToolId, StringBuilder Name, StringBuilder Args)> toolCalls)
     {
         return update.FinishReason switch
         {
-            ChatFinishReason.ToolCalls => [.. toolCalls.Values.Select(toolCall => new OpenAIToolCallMessage(toolCall.Name.ToString(), toolCall.Args.ToString()) as IMessage)],
+            ChatFinishReason.ToolCalls => [.. toolCalls.Values.Select(toolCall => new OpenAIToolCallMessage(toolCall.ToolId, toolCall.Name.ToString(), toolCall.Args.ToString()) as IMessage)],
             ChatFinishReason.Length => [new TextLengthLimitReachedMessage(update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty)],
             ChatFinishReason.Stop => [new FinalAssistantOutputMessage(update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty)],
             _ => []

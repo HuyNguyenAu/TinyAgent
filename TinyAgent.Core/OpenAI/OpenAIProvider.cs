@@ -8,7 +8,7 @@ namespace TinyAgent.Core.OpenAI;
 public sealed record AssistantTextChunkMessage(string Content) : IMessage;
 public sealed record TextLengthLimitReachedMessage(string Content) : IMessage;
 public sealed record FinalAssistantOutputMessage(string Content) : IMessage;
-public sealed record OpenAIToolCallMessage(string ToolName, string Arguments) : IMessage;
+public sealed record OpenAIToolCallMessage(string ToolId, string ToolName, string Arguments) : IMessage;
 
 public interface IOpenAIProvider
 {
@@ -29,7 +29,7 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
         }
 
         AsyncCollectionResult<StreamingChatCompletionUpdate> updates = client.CompleteChatStreamingAsync(chatMessages, options, cancellationToken: cancellationToken);
-        Dictionary<int, (StringBuilder Name, StringBuilder Args)> toolCalls = [];
+        Dictionary<int, (string ToolId, StringBuilder Name, StringBuilder Args)> toolCalls = [];
 
         await foreach (StreamingChatCompletionUpdate update in updates)
         {

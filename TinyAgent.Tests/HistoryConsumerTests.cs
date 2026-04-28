@@ -59,6 +59,7 @@ public class HistoryConsumerTests
     public void OnMessage_When_Tool_Call_And_Result_And_Error_Are_Received_Should_Add_ToolRequest_ToolResult_And_ToolErrorEntries()
     {
         // Arrange.
+        string toolId = _fixture.Create<string>();
         string toolName = _fixture.Create<string>();
         string toolArguments = _fixture.Create<string>();
         string toolResult = _fixture.Create<string>();
@@ -67,9 +68,9 @@ public class HistoryConsumerTests
         HistoryConsumer historyConsumer = new();
 
         // Act.
-        historyConsumer.OnMessage(new OpenAIToolCallMessage(toolName, toolArguments));
-        historyConsumer.OnMessage(new ToolInvocationResultMessage(toolResult));
-        historyConsumer.OnMessage(new ToolInvocationErrorMessage(toolError));
+        historyConsumer.OnMessage(new OpenAIToolCallMessage(toolId, toolName, toolArguments));
+        historyConsumer.OnMessage(new ToolInvocationResultMessage(toolId, toolResult));
+        historyConsumer.OnMessage(new ToolInvocationErrorMessage(toolId, toolError));
 
         // Assert.
         Assert.Equal(3, historyConsumer.GetHistory().Length);
@@ -78,6 +79,7 @@ public class HistoryConsumerTests
 
         Assert.Equal(HistoryEntryRole.ToolCall, requestEntry.Role);
         Assert.Equal(toolArguments, requestEntry.Content);
+        Assert.Equal(toolId, requestEntry.ToolId);
         Assert.Equal(toolName, requestEntry.ToolName);
         Assert.Equal(toolArguments, requestEntry.ToolArguments);
 
@@ -85,12 +87,16 @@ public class HistoryConsumerTests
 
         Assert.Equal(HistoryEntryRole.ToolResult, resultEntry.Role);
         Assert.Equal(toolResult, resultEntry.Content);
+        Assert.Equal(toolId, resultEntry.ToolId);
         Assert.Null(resultEntry.ToolName);
         Assert.Null(resultEntry.ToolArguments);
 
         HistoryEntry errorEntry = historyConsumer.GetHistory()[2];
         Assert.Equal(HistoryEntryRole.ToolError, errorEntry.Role);
         Assert.Equal(toolError, errorEntry.Content);
+        Assert.Equal(toolId, errorEntry.ToolId);
+        Assert.Null(errorEntry.ToolName);
+        Assert.Null(errorEntry.ToolArguments);
     }
 
     [Fact]

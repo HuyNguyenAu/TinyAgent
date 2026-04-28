@@ -36,7 +36,7 @@ internal sealed class InvokeToolStateHandler(ISkillCatalog skillCatalog, SkillEx
         }
 
         yield return error is null
-            ? new ToolInvocationResultMessage(result)
-            : new ToolInvocationErrorMessage($"Error executing skill: {error}");
+            ? new ToolInvocationResultMessage(toolInvocationMessage.ToolId, result)
+            : new ToolInvocationErrorMessage(toolInvocationMessage.ToolId, $"Error executing skill: {error}");
     }
 }
