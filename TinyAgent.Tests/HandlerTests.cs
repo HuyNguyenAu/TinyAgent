@@ -541,5 +541,124 @@ public class HandlerTests
         messagePublisherMock.VerifyNoOtherCalls();
     }
 
+    [Fact]
+    public async Task HandleAsync_When_HandleErrorState_WithinRetryLimit_Should_Return_RetryMessage()
+    {
+        // Arrange.
+        string errorReason = _fixture.Create<string>();
+        ToolInvocationErrorMessage errorMessage = new(errorReason);
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<StateHandler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] messages = await handler.HandleAsync(State.HandleError, errorMessage, cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        _ = Assert.Single(messages);
+        RetryMessage retryMessage = Assert.IsType<RetryMessage>(messages[0]);
+        Assert.Equal(errorReason, retryMessage.Reason);
+        messagePublisherMock.Verify(message => message.Publish(It.Is<ToolInvocationErrorMessage>(m => m.Reason.Contains("Retrying after error") && m.Reason.Contains(errorReason))), Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleAsync_When_HandleErrorState_BeyondRetryLimit_Should_Return_AbortMessage()
+    {
+        // Arrange.
+        string errorReason = _fixture.Create<string>();
+        ToolInvocationErrorMessage errorMessage = new(errorReason);
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<StateHandler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
+
+        for (int retry = 0; retry < 3; retry++)
+        {
+            _ = await handler.HandleAsync(State.HandleError, errorMessage, cancellationToken).ToArrayAsync(cancellationToken);
+        }
+
+        // Act.
+        IMessage[] finalMessages = await handler.HandleAsync(State.HandleError, errorMessage, cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        _ = Assert.Single(finalMessages);
+        AbortMessage abortMessage = Assert.IsType<AbortMessage>(finalMessages[0]);
+        Assert.Equal(errorReason, abortMessage.Reason);
+        messagePublisherMock.Verify(message => message.Publish(It.Is<ToolInvocationErrorMessage>(m => m.Reason.Contains("Aborting after error") && m.Reason.Contains(errorReason))), Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleAsync_When_GenerateState_RetryMessage_Should_Send_NullPrompt()
+    {
+        // Arrange.
+        string promptContent = _fixture.Create<string>();
+        IMessage[] expectedMessages = [_fixture.Create<AssistantTextChunkMessage>()];
+
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+        _ = openAIProviderMock.Setup(provider => provider.StreamPromptAsync(It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Returns(expectedMessages.ToAsyncEnumerable());
+
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<StateHandler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
+
+        _ = await handler.HandleAsync(State.Generate, new PromptRequestMessage(promptContent), cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Act.
+        IMessage[] retryMessages = await handler.HandleAsync(State.Generate, new RetryMessage(_fixture.Create<string>()), cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        Assert.Empty(retryMessages);
+        openAIProviderMock.Verify(provider => provider.StreamPromptAsync(promptContent, It.IsAny<CancellationToken>()), Times.Once);
+        openAIProviderMock.Verify(provider => provider.StreamPromptAsync(null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task HandleAsync_When_GenerateState_RetryMessageWithoutPreviousPrompt_Should_Send_NullPrompt()
+    {
+        // Arrange.
+        Mock<IInputService> inputProviderMock = new();
+        Mock<IOpenAIProvider> openAIProviderMock = new();
+        _ = openAIProviderMock.Setup(provider => provider.StreamPromptAsync(null, It.IsAny<CancellationToken>()))
+            .Returns(Enumerable.Empty<IMessage>().ToAsyncEnumerable());
+
+        Mock<ISkillCatalog> skillCatalogMock = new();
+        Mock<IProcessRunner> mockProcessRunner = new();
+        SkillExecutor skillExecutor = new(mockProcessRunner.Object);
+        Mock<IPublisher> messagePublisherMock = new();
+        Mock<ILogger<StateHandler>> loggerMock = new();
+
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        StateHandler handler = new(inputProviderMock.Object, openAIProviderMock.Object, skillCatalogMock.Object, skillExecutor, messagePublisherMock.Object, loggerMock.Object);
+
+        // Act.
+        IMessage[] retryMessages = await handler.HandleAsync(State.Generate, new RetryMessage(_fixture.Create<string>()), cancellationToken).ToArrayAsync(cancellationToken);
+
+        // Assert.
+        Assert.Empty(retryMessages);
+        openAIProviderMock.Verify(provider => provider.StreamPromptAsync(null, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     #endregion
 }
