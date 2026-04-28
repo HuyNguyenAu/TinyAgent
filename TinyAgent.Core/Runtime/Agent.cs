@@ -61,9 +61,9 @@ internal sealed class Agent(ILogger<Agent> logger) : IAgent
                 logger.LogDebug("Transitioned to state {State} on message {MessageType}", CurrentState, incomingMessage.GetType().Name);
             }
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            throw new MessageProcessingException(CurrentState, incomingMessage, e);
+            throw new MessageProcessingException(CurrentState, incomingMessage, ex);
         }
 
         static string[] ExpectedMessages(State state)

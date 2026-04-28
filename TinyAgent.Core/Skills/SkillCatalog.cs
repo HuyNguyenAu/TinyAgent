@@ -30,9 +30,9 @@ internal sealed class SkillCatalog : ISkillCatalog
                 _ = _skillValidator.ValidateDirectory(directory);
                 return LoadSkill(directory);
             }
-            catch (Exception e)
+            catch (Exception ex)
             {
-                throw new SkillLoadException($"Failed to load skill from directory '{directory}'.", e);
+                throw new SkillLoadException($"Failed to load skill from directory '{directory}'.", ex);
             }
         })];
 

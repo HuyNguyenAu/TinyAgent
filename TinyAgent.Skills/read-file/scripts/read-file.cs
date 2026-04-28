@@ -92,8 +92,8 @@ try
 
     return 0;
 }
-catch (Exception e)
+catch (Exception ex)
 {
-    Console.Error.WriteLine($"An error occurred while reading the file: {e.Message}");
+    Console.Error.WriteLine($"An error occurred while reading the file: {ex.Message}");
     return 1;
 }

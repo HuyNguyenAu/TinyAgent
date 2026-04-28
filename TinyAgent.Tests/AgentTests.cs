@@ -46,10 +46,10 @@ public class AgentTests
         {
             agent.Trigger(message);
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            _ = Assert.IsType<MessageProcessingException>(e);
-            _ = Assert.IsType<InvalidStateTransitionException>(e.InnerException);
+            _ = Assert.IsType<MessageProcessingException>(ex);
+            _ = Assert.IsType<InvalidStateTransitionException>(ex.InnerException);
         }
     }
 

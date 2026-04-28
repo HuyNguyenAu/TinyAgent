@@ -29,9 +29,9 @@ internal sealed class InvokeToolStateHandler(ISkillCatalog skillCatalog, SkillEx
                 result = await _skillExecutor.ExecuteSkillAsync(toolInvocationMessage.Name, toolInvocationMessage.Arguments, cancellationToken);
             }
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            error = e.Message;
+            error = ex.InnerException is not null ? $"Error executing skill: {ex.Message}. Caused by {ex.InnerException.Message}" : $"Error executing skill: {ex.Message}";
             result = string.Empty;
         }
 

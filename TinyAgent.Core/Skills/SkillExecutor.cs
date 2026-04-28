@@ -16,21 +16,21 @@ internal sealed class SkillExecutor(IProcessRunner processRunner)
                 ? throw new SkillExecutionException($"Skill execution failed with exit code {result.ExitCode}. Error: {result.Error}")
                 : result.Output;
         }
-        catch (OperationCanceledException e)
+        catch (OperationCanceledException ex)
         {
-            throw new SkillExecutionException("Skill execution was canceled.", e);
+            throw new SkillExecutionException("Skill execution was canceled.", ex);
         }
-        catch (ProcessKillException e)
+        catch (ProcessKillException ex)
         {
-            throw new SkillExecutionException("Skill execution was canceled, but failed to kill the process.", e);
+            throw new SkillExecutionException("Skill execution was canceled, but failed to kill the process.", ex);
         }
         catch (SkillExecutionException)
         {
             throw;
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            throw new SkillExecutionException("An unexpected error occurred during skill execution.", e);
+            throw new SkillExecutionException("An unexpected error occurred during skill execution.", ex);
         }
     }
 }

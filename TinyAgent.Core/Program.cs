@@ -45,9 +45,9 @@ class Program
         {
             orchestrator.RunAsync(cancellationTokenSource.Token).GetAwaiter().GetResult();
         }
-        catch (Exception e)
+        catch (Exception ex)
         {
-            Console.WriteLine($"An error occurred: {e.Message}");
+            Console.WriteLine($"An error occurred: {ex.Message}");
         }
     }
 }
