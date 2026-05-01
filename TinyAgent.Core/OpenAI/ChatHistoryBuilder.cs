@@ -16,7 +16,7 @@ internal static class ChatHistoryBuilder
 
         messages.AddRange(Array.ConvertAll(history, BuildChatMessage));
 
-        if (ShouldAppendPrompt(messages, prompt))
+        if (ShouldAppendPrompt([.. messages], prompt))
         {
             messages.Add(new UserChatMessage(prompt!));
         }
@@ -38,19 +38,19 @@ internal static class ChatHistoryBuilder
     private static ToolChatMessage BuildToolResultMessage(HistoryEntry entry)
         => new(entry.ToolId ?? string.Empty, entry.Content);
 
-    private static bool ShouldAppendPrompt(IReadOnlyList<ChatMessage> messages, string? prompt)
+    private static bool ShouldAppendPrompt(ChatMessage[] messages, string? prompt)
     {
         if (string.IsNullOrWhiteSpace(prompt))
         {
             return false;
         }
 
-        if (messages.Count == 0)
+        if (messages.Length == 0)
         {
             return true;
         }
 
-        ChatMessage lastMessage = messages[messages.Count - 1];
+        ChatMessage lastMessage = messages[^1];
 
         if (lastMessage is not UserChatMessage lastUserMessage)
         {
@@ -59,9 +59,9 @@ internal static class ChatHistoryBuilder
 
         StringBuilder lastUserText = new();
 
-        for (int i = 0; i < lastUserMessage.Content.Count; i++)
+        foreach (ChatMessageContentPart part in lastUserMessage.Content)
         {
-            lastUserText.Append(lastUserMessage.Content[i].Text);
+            lastUserText.Append(part.Text);
         }
 
         return lastUserText.ToString() != prompt;

@@ -22,12 +22,14 @@ internal sealed class ToolCallState
 
 internal static class OpenAIResponseMapper
 {
-    public static void UpdateToolCalls(Dictionary<int, ToolCallState> toolCalls, StreamingChatToolCallUpdate toolUpdate)
+    public static Dictionary<int, ToolCallState> UpdateToolCalls(Dictionary<int, ToolCallState> toolCalls, StreamingChatToolCallUpdate toolUpdate)
     {
-        if (!toolCalls.TryGetValue(toolUpdate.Index, out ToolCallState? toolCall))
+        Dictionary<int, ToolCallState> updatedToolCalls = toolCalls;
+
+        if (!updatedToolCalls.TryGetValue(toolUpdate.Index, out ToolCallState? toolCall))
         {
             toolCall = new ToolCallState();
-            toolCalls[toolUpdate.Index] = toolCall;
+            updatedToolCalls[toolUpdate.Index] = toolCall;
         }
 
         if (!string.IsNullOrEmpty(toolUpdate.ToolCallId))
@@ -37,6 +39,8 @@ internal static class OpenAIResponseMapper
 
         toolCall.EnsureName(toolUpdate.FunctionName);
         _ = toolCall.Args.Append(toolUpdate.FunctionArgumentsUpdate);
+
+        return updatedToolCalls;
     }
 
     public static bool ShouldSkipFinalContentPart(StreamingChatCompletionUpdate update, ChatMessageContentPart part)

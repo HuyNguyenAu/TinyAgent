@@ -34,7 +34,7 @@ internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer history
         {
             foreach (StreamingChatToolCallUpdate toolUpdate in update.ToolCallUpdates)
             {
-                OpenAIResponseMapper.UpdateToolCalls(toolCalls, toolUpdate);
+                toolCalls = OpenAIResponseMapper.UpdateToolCalls(toolCalls, toolUpdate);
             }
 
             foreach (ChatMessageContentPart part in update.ContentUpdate)
