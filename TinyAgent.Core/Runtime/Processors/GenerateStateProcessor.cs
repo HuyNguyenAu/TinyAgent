@@ -5,9 +5,9 @@ namespace TinyAgent.Core.Runtime.States;
 public sealed class UnsupportedStreamMessageException(string type, string[] expectedTypes)
     : Exception($"Expected stream message of type {string.Join(" or ", expectedTypes)} but received {type}.");
 
-internal sealed class GenerateStateHandler(IOpenAIProvider openAIProvider, IPublisher messagePublisher) : IStateProcessor
+internal sealed class GenerateStateProcessor(IOpenAIProvider openAIProvider, IPublisher messagePublisher) : IStateProcessor
 {
-    public async IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<IMessage> ProcessAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         string? prompt = incomingMessage switch
         {

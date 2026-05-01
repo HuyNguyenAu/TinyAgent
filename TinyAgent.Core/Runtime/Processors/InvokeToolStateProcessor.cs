@@ -3,9 +3,9 @@ using TinyAgent.Core.Tools;
 
 namespace TinyAgent.Core.Runtime.States;
 
-internal sealed class InvokeToolStateHandler(ISkillCatalog skillCatalog, IToolCatalog toolCatalog) : IStateProcessor
+internal sealed class InvokeToolStateProcessor(ISkillCatalog skillCatalog, IToolCatalog toolCatalog) : IStateProcessor
 {
-    public async IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<IMessage> ProcessAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (incomingMessage is not ToolInvocationMessage toolInvocationMessage)
         {

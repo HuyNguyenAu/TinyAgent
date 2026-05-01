@@ -2,9 +2,9 @@ using System.Runtime.CompilerServices;
 
 namespace TinyAgent.Core.Runtime.States;
 
-internal class ParseInputStateHandler(IInputService inputService, IPublisher messagePublisher) : IStateProcessor
+internal class ParseInputStateProcessor(IInputService inputService, IPublisher messagePublisher) : IStateProcessor
 {
-    public async IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
+    public async IAsyncEnumerable<IMessage> ProcessAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (incomingMessage is not UserInputMessage inputMessage)
         {

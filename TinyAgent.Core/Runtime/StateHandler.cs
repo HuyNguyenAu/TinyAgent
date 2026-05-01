@@ -5,11 +5,6 @@ namespace TinyAgent.Core.Runtime;
 
 public sealed class UnsupportedStateException(State state) : Exception($"No handler implemented for state {state}.");
 
-internal interface IStateProcessor
-{
-    IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, CancellationToken cancellationToken);
-}
-
 public interface IStateHandler
 {
     IAsyncEnumerable<IMessage> HandleAsync(State state, IMessage incomingMessage, CancellationToken cancellationToken);
@@ -18,13 +13,13 @@ public interface IStateHandler
 internal sealed class StateHandler : IStateHandler
 {
     private readonly Dictionary<State, IStateProcessor> _processors;
-    private readonly HandleErrorStateHandler _errorStateHandler;
+    private readonly HandleErrorStateProcessor _errorStateHandler;
     private readonly ILogger<StateHandler> _logger;
 
     public StateHandler(IInputService inputService, IOpenAIProvider openAIProvider, ISkillCatalog skillCatalog, IToolCatalog toolCatalog, IPublisher messagePublisher, ILogger<StateHandler> logger)
     {
         _logger = logger;
-        _errorStateHandler = new HandleErrorStateHandler(messagePublisher);
+        _errorStateHandler = new HandleErrorStateProcessor(messagePublisher);
         _processors = CreateProcessors(inputService, openAIProvider, skillCatalog, toolCatalog, messagePublisher, _errorStateHandler);
     }
 
@@ -37,7 +32,7 @@ internal sealed class StateHandler : IStateHandler
 
         ResetErrorStateIfNeeded(state, incomingMessage);
 
-        return GetProcessor(state).HandleAsync(incomingMessage, cancellationToken);
+        return GetProcessor(state).ProcessAsync(incomingMessage, cancellationToken);
     }
 
     private static Dictionary<State, IStateProcessor> CreateProcessors(
@@ -46,14 +41,14 @@ internal sealed class StateHandler : IStateHandler
         ISkillCatalog skillCatalog,
         IToolCatalog toolCatalog,
         IPublisher messagePublisher,
-        HandleErrorStateHandler errorStateHandler)
+        HandleErrorStateProcessor errorStateHandler)
     {
         return new Dictionary<State, IStateProcessor>
         {
-            [State.Idle] = new IdleStateHandler(inputService),
-            [State.ParseInput] = new ParseInputStateHandler(inputService, messagePublisher),
-            [State.Generate] = new GenerateStateHandler(openAIProvider, messagePublisher),
-            [State.InvokeTool] = new InvokeToolStateHandler(skillCatalog, toolCatalog),
+            [State.Idle] = new IdleStateProcessor(inputService),
+            [State.ParseInput] = new ParseInputStateProcessor(inputService, messagePublisher),
+            [State.Generate] = new GenerateStateProcessor(openAIProvider, messagePublisher),
+            [State.InvokeTool] = new InvokeToolStateProcessor(skillCatalog, toolCatalog),
             [State.HandleError] = errorStateHandler
         };
     }
