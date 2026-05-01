@@ -1,3 +1,4 @@
+using System.Text;
 using OpenAI.Chat;
 
 namespace TinyAgent.Core.OpenAI;
@@ -13,24 +14,56 @@ internal static class ChatHistoryBuilder
             messages.Add(new SystemChatMessage(systemPrompt));
         }
 
-        messages.AddRange(history.Select<HistoryEntry, ChatMessage?>(entry => entry.Role switch
-            {
-                HistoryEntryRole.User => new UserChatMessage(entry.Content),
-                HistoryEntryRole.Assistant => new AssistantChatMessage(entry.Content),
-                HistoryEntryRole.ToolCall => new ToolChatMessage(entry.ToolId, entry.ToolName, entry.ToolArguments),
-                HistoryEntryRole.ToolResult => new ToolChatMessage(entry.ToolId, entry.Content),
-                HistoryEntryRole.ToolError => new ToolChatMessage(entry.ToolId, entry.Content),
-                _ => null
-            })
-            .Where(chatMessage => chatMessage is not null)
-            .Cast<ChatMessage>());
+        messages.AddRange(Array.ConvertAll(history, BuildChatMessage));
 
-        if (!string.IsNullOrWhiteSpace(prompt) &&
-            !(messages.LastOrDefault() is UserChatMessage lastUserMessage && string.Concat(lastUserMessage.Content.Select(part => part.Text)) == prompt))
+        if (ShouldAppendPrompt(messages, prompt))
         {
-            messages.Add(new UserChatMessage(prompt));
+            messages.Add(new UserChatMessage(prompt!));
         }
 
         return [.. messages];
+    }
+
+    private static ChatMessage BuildChatMessage(HistoryEntry entry) => entry.Role switch
+    {
+        HistoryEntryRole.System => new SystemChatMessage(entry.Content),
+        HistoryEntryRole.User => new UserChatMessage(entry.Content),
+        HistoryEntryRole.Assistant => new AssistantChatMessage(entry.Content),
+        HistoryEntryRole.ToolCall => new ToolChatMessage(entry.ToolId, entry.ToolName, entry.ToolArguments),
+        HistoryEntryRole.ToolResult => BuildToolResultMessage(entry),
+        HistoryEntryRole.ToolError => BuildToolResultMessage(entry),
+        _ => throw new NotImplementedException($"Unexpected history entry role: {entry.Role}")
+    };
+
+    private static ToolChatMessage BuildToolResultMessage(HistoryEntry entry)
+        => new(entry.ToolId ?? string.Empty, entry.Content);
+
+    private static bool ShouldAppendPrompt(IReadOnlyList<ChatMessage> messages, string? prompt)
+    {
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            return false;
+        }
+
+        if (messages.Count == 0)
+        {
+            return true;
+        }
+
+        ChatMessage lastMessage = messages[messages.Count - 1];
+
+        if (lastMessage is not UserChatMessage lastUserMessage)
+        {
+            return true;
+        }
+
+        StringBuilder lastUserText = new();
+
+        for (int i = 0; i < lastUserMessage.Content.Count; i++)
+        {
+            lastUserText.Append(lastUserMessage.Content[i].Text);
+        }
+
+        return lastUserText.ToString() != prompt;
     }
 }

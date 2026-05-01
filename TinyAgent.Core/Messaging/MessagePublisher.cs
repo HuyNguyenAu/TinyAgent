@@ -1,6 +1,6 @@
 namespace TinyAgent.Core.Messaging;
 
-public interface IMessage { }
+public interface IMessage;
 
 public interface IPublisher
 {

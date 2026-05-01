@@ -1,5 +1,11 @@
 namespace TinyAgent.Core.Input;
 
+public static class Command
+{
+    public const string New = "new";
+    public const string Quit = "quit";
+}
+
 internal sealed class CommandParser
 {
     public static bool TryParseCommand(string value, out string commandName)

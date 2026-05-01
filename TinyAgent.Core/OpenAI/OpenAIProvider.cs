@@ -1,7 +1,7 @@
 using OpenAI.Chat;
 using System.ClientModel;
 using System.Runtime.CompilerServices;
-using System.Text;
+using TinyAgent.Core.Tools;
 
 namespace TinyAgent.Core.OpenAI;
 
@@ -15,21 +15,20 @@ public interface IOpenAIProvider
     IAsyncEnumerable<IMessage> StreamPromptAsync(string? prompt, CancellationToken cancellationToken);
 }
 
-internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer historyConsumer, ISystemPromptService systemPromptService) : IOpenAIProvider
+internal sealed class OpenAIProvider(ChatClient client, IHistoryConsumer historyConsumer, IToolCatalog toolCatalog, ISystemPromptService systemPromptService) : IOpenAIProvider
 {
     public async IAsyncEnumerable<IMessage> StreamPromptAsync(string? prompt, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        ChatMessage[] chatMessages = ChatHistoryBuilder.Build(historyConsumer.GetHistory(), prompt, systemPromptService.GetSystemPrompt());
-        ChatTool[] tools = SkillToolMapper.BuildTools(systemPromptService.GetAvailableSkills());
         ChatCompletionOptions options = new();
 
-        foreach (ChatTool tool in tools)
+        foreach (ITool tool in toolCatalog.GetTools())
         {
-            options.Tools.Add(tool);
+            options.Tools.Add(ChatTool.CreateFunctionTool(tool.Name, tool.Description));
         }
 
+        Dictionary<int, ToolCallState> toolCalls = [];
+        ChatMessage[] chatMessages = ChatHistoryBuilder.Build(historyConsumer.GetHistory(), prompt, systemPromptService.GetSystemPrompt());
         AsyncCollectionResult<StreamingChatCompletionUpdate> updates = client.CompleteChatStreamingAsync(chatMessages, options, cancellationToken: cancellationToken);
-        Dictionary<int, (string ToolId, StringBuilder Name, StringBuilder Args)> toolCalls = [];
 
         await foreach (StreamingChatCompletionUpdate update in updates)
         {

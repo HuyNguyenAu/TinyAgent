@@ -3,13 +3,30 @@ using System.Text;
 
 namespace TinyAgent.Core.OpenAI;
 
+internal sealed class ToolCallState
+{
+    public string ToolId { get; set; } = string.Empty;
+    public StringBuilder Name { get; } = new();
+    public StringBuilder Args { get; } = new();
+
+    public void EnsureName(string functionName)
+    {
+        if (!string.IsNullOrEmpty(functionName) && Name.Length == 0)
+        {
+            _ = Name.Append(functionName);
+        }
+    }
+
+    public OpenAIToolCallMessage ToMessage() => new(ToolId, Name.ToString(), Args.ToString());
+}
+
 internal static class OpenAIResponseMapper
 {
-    public static void UpdateToolCalls(Dictionary<int, (string ToolId, StringBuilder Name, StringBuilder Args)> toolCalls, StreamingChatToolCallUpdate toolUpdate)
+    public static void UpdateToolCalls(Dictionary<int, ToolCallState> toolCalls, StreamingChatToolCallUpdate toolUpdate)
     {
-        if (!toolCalls.TryGetValue(toolUpdate.Index, out (string ToolId, StringBuilder Name, StringBuilder Args) toolCall))
+        if (!toolCalls.TryGetValue(toolUpdate.Index, out ToolCallState? toolCall))
         {
-            toolCall = (string.Empty, new StringBuilder(), new StringBuilder());
+            toolCall = new ToolCallState();
             toolCalls[toolUpdate.Index] = toolCall;
         }
 
@@ -18,28 +35,29 @@ internal static class OpenAIResponseMapper
             toolCall.ToolId = toolUpdate.ToolCallId;
         }
 
-        if (!string.IsNullOrEmpty(toolUpdate.FunctionName) && toolCall.Name.Length == 0)
-        {
-            _ = toolCall.Name.Append(toolUpdate.FunctionName);
-        }
-
+        toolCall.EnsureName(toolUpdate.FunctionName);
         _ = toolCall.Args.Append(toolUpdate.FunctionArgumentsUpdate);
     }
 
     public static bool ShouldSkipFinalContentPart(StreamingChatCompletionUpdate update, ChatMessageContentPart part)
     {
         return (update.FinishReason is ChatFinishReason.Length or ChatFinishReason.Stop)
-                && part == update.ContentUpdate.LastOrDefault();
+            && part == update.ContentUpdate[^1];
     }
 
-    public static IMessage[] BuildFinishMessages(StreamingChatCompletionUpdate update, Dictionary<int, (string ToolId, StringBuilder Name, StringBuilder Args)> toolCalls)
+    public static IMessage[] BuildFinishMessages(StreamingChatCompletionUpdate update, Dictionary<int, ToolCallState> toolCalls)
     {
         return update.FinishReason switch
         {
-            ChatFinishReason.ToolCalls => [.. toolCalls.Values.Select(toolCall => new OpenAIToolCallMessage(toolCall.ToolId, toolCall.Name.ToString(), toolCall.Args.ToString()) as IMessage)],
-            ChatFinishReason.Length => [new TextLengthLimitReachedMessage(update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty)],
-            ChatFinishReason.Stop => [new FinalAssistantOutputMessage(update.ContentUpdate.LastOrDefault()?.Text ?? string.Empty)],
+            ChatFinishReason.ToolCalls => [.. toolCalls.Values.Select(toolCall => toolCall.ToMessage())],
+            ChatFinishReason.Length => [new TextLengthLimitReachedMessage(GetFinalText(update))],
+            ChatFinishReason.Stop => [new FinalAssistantOutputMessage(GetFinalText(update))],
             _ => []
         };
+    }
+
+    private static string GetFinalText(StreamingChatCompletionUpdate update)
+    {
+        return update.ContentUpdate[^1].Text;
     }
 }

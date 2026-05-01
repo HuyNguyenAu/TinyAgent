@@ -2,29 +2,38 @@ namespace TinyAgent.Core.Messaging;
 
 internal sealed class ConsoleConsumer : IConsumer
 {
-    private bool isFirstAssistantChunk = true;
+    private bool isFirstAssistantMessage = true;
 
     public void OnMessage(IMessage message)
     {
         switch (message)
         {
             case AssistantTextChunkMessage textChunkReceivedMessage:
-                if (isFirstAssistantChunk)
-                {
-                    Console.Write("Assistant: ");
-                    isFirstAssistantChunk = false;
-                }
-
-                Console.Write(textChunkReceivedMessage.Content);
+                WriteAssistantText(textChunkReceivedMessage.Content);
                 break;
             case TextLengthLimitReachedMessage lengthLimitReachedMessage:
-                isFirstAssistantChunk = true;
-                Console.WriteLine(lengthLimitReachedMessage.Content);
+                WriteLineAndReset(lengthLimitReachedMessage.Content);
                 break;
             case FinalAssistantOutputMessage finalOutputMessageReceived:
-                isFirstAssistantChunk = true;
-                Console.WriteLine(finalOutputMessageReceived.Content);
+                WriteLineAndReset(finalOutputMessageReceived.Content);
                 break;
         }
+    }
+
+    private void WriteAssistantText(string content)
+    {
+        if (isFirstAssistantMessage)
+        {
+            Console.Write("Assistant: ");
+            isFirstAssistantMessage = false;
+        }
+
+        Console.Write(content);
+    }
+
+    private void WriteLineAndReset(string content)
+    {
+        isFirstAssistantMessage = true;
+        Console.WriteLine(content);
     }
 }

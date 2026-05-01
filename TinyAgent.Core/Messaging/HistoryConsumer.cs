@@ -3,6 +3,7 @@ using System.Text;
 namespace TinyAgent.Core.Messaging;
 
 public enum HistoryEntryRole { System, Assistant, User, Developer, ToolCall, ToolResult, ToolError }
+
 public sealed record HistoryEntry(HistoryEntryRole Role, string Content, string? ToolId = null, string? ToolName = null, string? ToolArguments = null);
 
 public interface IHistoryConsumer : IConsumer { HistoryEntry[] GetHistory(); }
@@ -29,31 +30,45 @@ internal sealed class HistoryConsumer : IHistoryConsumer
             {
                 case PromptRequestMessage promptMessage:
                     CommitAssistantBuffer();
-                    _entries.Add(new HistoryEntry(HistoryEntryRole.User, promptMessage.Content));
+                    AddHistoryEntry(HistoryEntryRole.User, promptMessage.Content);
                     break;
                 case AssistantTextChunkMessage chunk:
-                    _ = _assistantBuffer.Append(chunk.Content);
+                    AppendAssistantText(chunk.Content);
                     break;
                 case TextLengthLimitReachedMessage length:
-                    _ = _assistantBuffer.Append(length.Content);
-                    CommitAssistantBuffer();
+                    AppendAssistantTextAndCommit(length.Content);
                     break;
                 case FinalAssistantOutputMessage final:
-                    _ = _assistantBuffer.Append(final.Content);
-                    CommitAssistantBuffer();
+                    AppendAssistantTextAndCommit(final.Content);
                     break;
                 case OpenAIToolCallMessage call:
                     CommitAssistantBuffer();
-                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolCall, call.Arguments, call.ToolId, call.ToolName, call.Arguments));
+                    AddHistoryEntry(HistoryEntryRole.ToolCall, call.Arguments, call.ToolId, call.ToolName, call.Arguments);
                     break;
                 case ToolInvocationResultMessage result:
-                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolResult, result.Content, result.ToolId));
+                    AddHistoryEntry(HistoryEntryRole.ToolResult, result.Content, result.ToolId);
                     break;
                 case ToolInvocationErrorMessage error:
-                    _entries.Add(new HistoryEntry(HistoryEntryRole.ToolError, error.Reason, error.ToolId));
+                    AddHistoryEntry(HistoryEntryRole.ToolError, error.Reason, error.ToolId);
                     break;
             }
         }
+    }
+
+    private void AddHistoryEntry(HistoryEntryRole role, string content, string? toolId = null, string? toolName = null, string? toolArguments = null)
+    {
+        _entries.Add(new HistoryEntry(role, content, toolId, toolName, toolArguments));
+    }
+
+    private void AppendAssistantText(string content)
+    {
+        _ = _assistantBuffer.Append(content);
+    }
+
+    private void AppendAssistantTextAndCommit(string content)
+    {
+        AppendAssistantText(content);
+        CommitAssistantBuffer();
     }
 
     private void CommitAssistantBuffer()

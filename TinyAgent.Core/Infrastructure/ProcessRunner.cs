@@ -3,6 +3,8 @@ using System.Diagnostics;
 namespace TinyAgent.Core.Infrastructure;
 
 public record ProcessResult(int ExitCode, string Output, string Error);
+
+public class ProcessExecutionException(string message, Exception? innerException = null) : Exception(message, innerException);
 public class ProcessKillException(string message, Exception? innerException = null) : Exception(message, innerException);
 
 public interface IProcessRunner
@@ -26,9 +28,13 @@ public class ProcessRunner : IProcessRunner
 
         using Process process = new() { StartInfo = startInfo };
 
-        if (!process.Start())
+        try
         {
-            throw new InvalidOperationException($"Failed to start process: {fileName}");
+            process.Start();
+        }
+        catch (Exception ex)
+        {
+            throw new ProcessExecutionException($"Failed to start process {fileName} with arguments {arguments}.", ex);
         }
 
         Task<string> outputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
@@ -53,6 +59,19 @@ public class ProcessRunner : IProcessRunner
             }
 
             throw;
+        }
+        catch (Exception ex)
+        {
+            throw new ProcessExecutionException($"An error occurred while waiting for process {fileName} to exit.", ex);
+        }
+
+        try
+        {
+            await Task.WhenAll(outputTask, errorTask);
+        }
+        catch (Exception ex)
+        {
+            throw new ProcessExecutionException($"Failed to read output from process {fileName}.", ex);
         }
 
         return new ProcessResult(process.ExitCode, await outputTask, await errorTask);

@@ -1,10 +1,6 @@
 ﻿namespace TinyAgent.Core.Input;
 
-public static class Command
-{
-    public const string New = "new";
-    public const string Quit = "quit";
-}
+public class InputServiceException(string message, Exception? innerException = null) : Exception(message, innerException);
 
 public interface IInputService
 {
@@ -17,7 +13,7 @@ internal sealed class InputService : IInputService
     public Task<string> GetUserInputAsync(CancellationToken cancellationToken)
     {
         Console.Write("You: ");
-        return Task.Run(() => Console.ReadLine() ?? string.Empty, cancellationToken);
+        return Task.FromResult(Console.ReadLine() ?? string.Empty);
     }
 
     public bool TryParseCommand(string value, out string commandName)
