@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace TinyAgent.Core.Runtime.States;
+namespace TinyAgent.Core.Runtime.Processors;
 
 internal sealed class IdleStateProcessor(IInputService inputService) : IStateProcessor
 {

@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace TinyAgent.Core.Runtime.States;
+namespace TinyAgent.Core.Runtime.Processors;
 
 internal sealed class HandleErrorStateProcessor(IPublisher messagePublisher, int retryLimit = 3) : IStateProcessor
 {

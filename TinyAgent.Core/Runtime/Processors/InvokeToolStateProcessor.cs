@@ -1,7 +1,7 @@
 using System.Runtime.CompilerServices;
 using TinyAgent.Core.Tools;
 
-namespace TinyAgent.Core.Runtime.States;
+namespace TinyAgent.Core.Runtime.Processors;
 
 internal sealed class InvokeToolStateProcessor(ISkillCatalog skillCatalog, IToolCatalog toolCatalog) : IStateProcessor
 {

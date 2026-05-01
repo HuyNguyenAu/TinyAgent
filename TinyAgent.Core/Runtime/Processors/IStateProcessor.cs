@@ -1,4 +1,4 @@
-namespace TinyAgent.Core.Runtime;
+namespace TinyAgent.Core.Runtime.Processors;
 
 internal interface IStateProcessor
 {

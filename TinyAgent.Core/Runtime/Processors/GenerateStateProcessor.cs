@@ -1,6 +1,6 @@
 using System.Runtime.CompilerServices;
 
-namespace TinyAgent.Core.Runtime.States;
+namespace TinyAgent.Core.Runtime.Processors;
 
 public sealed class UnsupportedStreamMessageException(string type, string[] expectedTypes)
     : Exception($"Expected stream message of type {string.Join(" or ", expectedTypes)} but received {type}.");
