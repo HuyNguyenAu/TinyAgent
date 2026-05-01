@@ -28,6 +28,7 @@ internal class AgentRunner(IAgent agent, IStateHandler handler, ILogger<AgentRun
                     }
 
                     agent.Trigger(nextMessage);
+                    
                     lastMessage = nextMessage;
                 }
             }
