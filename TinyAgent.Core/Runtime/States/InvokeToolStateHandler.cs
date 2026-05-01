@@ -1,12 +1,10 @@
 using System.Runtime.CompilerServices;
+using TinyAgent.Core.Tools;
 
 namespace TinyAgent.Core.Runtime.States;
 
-internal sealed class InvokeToolStateHandler(ISkillCatalog skillCatalog, SkillExecutor skillExecutor) : IStateProcessor
+internal sealed class InvokeToolStateHandler(ISkillCatalog skillCatalog, IToolCatalog toolCatalog) : IStateProcessor
 {
-    private readonly ISkillCatalog _skillCatalog = skillCatalog;
-    private readonly SkillExecutor _skillExecutor = skillExecutor;
-
     public async IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (incomingMessage is not ToolInvocationMessage toolInvocationMessage)
@@ -14,29 +12,47 @@ internal sealed class InvokeToolStateHandler(ISkillCatalog skillCatalog, SkillEx
             throw new ArgumentException($"Expected message of type {nameof(ToolInvocationMessage)} but received {incomingMessage.GetType().Name}");
         }
 
-        string result;
-        string? error = null;
+        (string result, string? error) = await ExecuteAsync(toolInvocationMessage, cancellationToken);
 
+        yield return CreateResponse(toolInvocationMessage.ToolId, result, error);
+    }
+
+    private async Task<(string result, string? error)> ExecuteAsync(ToolInvocationMessage toolInvocationMessage, CancellationToken cancellationToken)
+    {
         try
         {
-            if (string.IsNullOrWhiteSpace(toolInvocationMessage.Arguments))
-            {
-                SkillMessage? skill = _skillCatalog.GetSkill(toolInvocationMessage.Name);
-                result = skill is null ? $"Skill '{toolInvocationMessage.Name}' not found." : skill.Body ?? string.Empty;
-            }
-            else
-            {
-                result = await _skillExecutor.ExecuteSkillAsync(toolInvocationMessage.Name, toolInvocationMessage.Arguments, cancellationToken);
-            }
+            return (await InvokeToolOrSkillAsync(toolInvocationMessage, cancellationToken), null);
         }
         catch (Exception ex)
         {
-            error = ex.InnerException is not null ? $"Error executing skill: {ex.Message}. Caused by {ex.InnerException.Message}" : $"Error executing skill: {ex.Message}";
-            result = string.Empty;
+            return (string.Empty, FormatError(ex));
         }
+    }
 
-        yield return error is null
-            ? new ToolInvocationResultMessage(toolInvocationMessage.ToolId, result)
-            : new ToolInvocationErrorMessage(toolInvocationMessage.ToolId, $"Error executing skill: {error}");
+    private async Task<string> InvokeToolOrSkillAsync(ToolInvocationMessage toolInvocationMessage, CancellationToken cancellationToken)
+    {
+        return toolCatalog.GetTool(toolInvocationMessage.Name) is ITool tool
+            ? await tool.ExecuteAsync(toolInvocationMessage.Arguments, cancellationToken)
+            : ResolveSkillResult(toolInvocationMessage.Name);
+    }
+
+    private string ResolveSkillResult(string skillName)
+    {
+        SkillMessage? skill = skillCatalog.GetSkill(skillName);
+        return skill is null ? $"Skill '{skillName}' not found." : skill.Body ?? string.Empty;
+    }
+
+    private static string FormatError(Exception exception)
+    {
+        return exception.InnerException is not null
+            ? $"{exception.Message}. Caused by {exception.InnerException.Message}"
+            : exception.Message;
+    }
+
+    private static IMessage CreateResponse(string toolId, string result, string? error)
+    {
+        return error is null
+            ? new ToolInvocationResultMessage(toolId, result)
+            : new ToolInvocationErrorMessage(toolId, $"Error executing tool: {error}");
     }
 }
