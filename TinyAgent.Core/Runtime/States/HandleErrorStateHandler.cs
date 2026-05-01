@@ -4,7 +4,6 @@ namespace TinyAgent.Core.Runtime.States;
 
 internal sealed class HandleErrorStateHandler(IPublisher messagePublisher, int retryLimit = 3) : IStateProcessor
 {
-    private readonly IPublisher _messagePublisher = messagePublisher;
     private readonly int _retryLimit = retryLimit;
     private int _retryCount;
 
@@ -15,18 +14,31 @@ internal sealed class HandleErrorStateHandler(IPublisher messagePublisher, int r
             throw new ArgumentException($"Expected message of type {nameof(ToolInvocationErrorMessage)} but received {incomingMessage.GetType().Name}");
         }
 
-        if (_retryCount < _retryLimit)
+        bool shouldRetry = _retryCount < _retryLimit;
+
+        if (shouldRetry)
         {
             _retryCount++;
-            _messagePublisher.Publish(new ToolInvocationErrorMessage(errorMessage.ToolId, $"Retrying after error: {errorMessage.Reason}"));
-            yield return new RetryMessage(errorMessage.Reason);
-            yield break;
+        }
+        else
+        {
+            _retryCount = 0;
         }
 
-        _messagePublisher.Publish(new ToolInvocationErrorMessage(errorMessage.ToolId, $"Aborting after error: {errorMessage.Reason}"));
-        yield return new AbortMessage(errorMessage.Reason);
-        _retryCount = 0;
+        PublishDecision(shouldRetry, errorMessage);
+        yield return CreateDecisionMessage(shouldRetry, errorMessage);
     }
+
+    private void PublishDecision(bool shouldRetry, ToolInvocationErrorMessage errorMessage)
+    {
+        string action = shouldRetry ? "Retrying" : "Aborting";
+        messagePublisher.Publish(new ToolInvocationErrorMessage(errorMessage.ToolId, $"{action} after error: {errorMessage.Reason}"));
+    }
+
+    private static IMessage CreateDecisionMessage(bool shouldRetry, ToolInvocationErrorMessage errorMessage)
+        => shouldRetry
+            ? new RetryMessage(errorMessage.Reason)
+            : new AbortMessage(errorMessage.Reason);
 
     public void Reset()
     {
