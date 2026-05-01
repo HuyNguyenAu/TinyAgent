@@ -2,16 +2,8 @@ using System.Runtime.CompilerServices;
 
 namespace TinyAgent.Core.Runtime.States;
 
-internal sealed class ParseInputStateHandler : IStateProcessor
+internal class ParseInputStateHandler(IInputService inputService, IPublisher messagePublisher) : IStateProcessor
 {
-    private readonly IInputService _inputService;
-    private readonly IPublisher _messagePublisher;
-
-    public ParseInputStateHandler(IInputService inputService, IPublisher messagePublisher)
-    {
-        (_inputService, _messagePublisher) = (inputService, messagePublisher);
-    }
-
     public async IAsyncEnumerable<IMessage> HandleAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (incomingMessage is not UserInputMessage inputMessage)
@@ -19,14 +11,14 @@ internal sealed class ParseInputStateHandler : IStateProcessor
             throw new ArgumentException($"Expected message of type {nameof(UserInputMessage)} but received {incomingMessage.GetType().Name}");
         }
 
-        if (_inputService.TryParseCommand(inputMessage.Content, out string commandName))
+        if (inputService.TryParseCommand(inputMessage.Content, out string commandName))
         {
             yield return new CommandRequestMessage(commandName, string.Empty);
             yield break;
         }
 
         PromptRequestMessage promptMessage = new(inputMessage.Content);
-        _messagePublisher.Publish(promptMessage);
+        messagePublisher.Publish(promptMessage);
         yield return promptMessage;
     }
 }
