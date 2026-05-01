@@ -31,55 +31,75 @@ public interface IAgent
 
 internal sealed class Agent(ILogger<Agent> logger) : IAgent
 {
+    private static readonly IReadOnlyDictionary<(State State, Type MessageType), State> stateTransitions =
+        new Dictionary<(State, Type), State>
+        {
+            [(State.Idle, typeof(UserInputMessage))] = State.ParseInput,
+            [(State.ParseInput, typeof(PromptRequestMessage))] = State.Generate,
+            [(State.ParseInput, typeof(CommandRequestMessage))] = State.ExecuteCommand,
+            [(State.ExecuteCommand, typeof(CommandExecutionCompletedMessage))] = State.Idle,
+            [(State.ExecuteCommand, typeof(CommandErrorMessage))] = State.Panic,
+            [(State.Generate, typeof(ToolInvocationMessage))] = State.InvokeTool,
+            [(State.Generate, typeof(GenerationCompletedMessage))] = State.Idle,
+            [(State.InvokeTool, typeof(ToolInvocationResultMessage))] = State.Generate,
+            [(State.InvokeTool, typeof(ToolInvocationErrorMessage))] = State.HandleError,
+            [(State.HandleError, typeof(RetryMessage))] = State.Generate,
+            [(State.HandleError, typeof(AbortMessage))] = State.Idle,
+            [(State.Panic, typeof(RebootMessage))] = State.Idle,
+            [(State.Panic, typeof(ShutdownMessage))] = State.Terminated,
+        };
+
+    private static readonly IReadOnlyDictionary<State, string[]> expectedMessages =
+        new Dictionary<State, string[]>
+        {
+            [State.Idle] = [nameof(UserInputMessage)],
+            [State.ParseInput] = [nameof(PromptRequestMessage), nameof(CommandRequestMessage)],
+            [State.ExecuteCommand] = [nameof(CommandExecutionCompletedMessage), nameof(CommandErrorMessage)],
+            [State.Generate] = [nameof(ToolInvocationMessage), nameof(GenerationCompletedMessage)],
+            [State.InvokeTool] = [nameof(ToolInvocationResultMessage), nameof(ToolInvocationErrorMessage)],
+            [State.HandleError] = [nameof(RetryMessage), nameof(AbortMessage)],
+            [State.Panic] = [nameof(RebootMessage), nameof(ShutdownMessage)],
+            [State.Terminated] = []
+        };
+
     public State CurrentState { get; private set; } = State.Idle;
 
     public void Trigger(IMessage incomingMessage)
     {
         try
         {
-            CurrentState = (CurrentState, incomingMessage) switch
+            if (CurrentState == State.Terminated)
             {
-                (State.Idle, UserInputMessage) => State.ParseInput,
-                (State.ParseInput, PromptRequestMessage) => State.Generate,
-                (State.ParseInput, CommandRequestMessage) => State.ExecuteCommand,
-                (State.ExecuteCommand, CommandExecutionCompletedMessage) => State.Idle,
-                (State.ExecuteCommand, CommandErrorMessage) => State.Panic,
-                (State.Generate, ToolInvocationMessage) => State.InvokeTool,
-                (State.Generate, GenerationCompletedMessage) => State.Idle,
-                (State.InvokeTool, ToolInvocationResultMessage) => State.Generate,
-                (State.InvokeTool, ToolInvocationErrorMessage) => State.HandleError,
-                (State.HandleError, RetryMessage) => State.Generate,
-                (State.HandleError, AbortMessage) => State.Idle,
-                (State.Panic, RebootMessage) => State.Idle,
-                (State.Panic, ShutdownMessage) => State.Terminated,
-                (State.Terminated, _) => State.Terminated,
-                _ => throw new InvalidStateTransitionException(CurrentState, incomingMessage.GetType().Name, ExpectedMessages(CurrentState))
-            };
+                return;
+            }
+
+            Type messageType = incomingMessage.GetType();
+
+            if (!stateTransitions.TryGetValue((CurrentState, messageType), out State nextState))
+            {
+                throw new InvalidStateTransitionException(CurrentState, messageType.Name, ExpectedMessages(CurrentState));
+            }
+
+            CurrentState = nextState;
 
             if (logger.IsEnabled(LogLevel.Debug))
             {
-                logger.LogDebug("Transitioned to state {State} on message {MessageType}", CurrentState, incomingMessage.GetType().Name);
+                logger.LogDebug("Transitioned to state {State} on message {MessageType}", CurrentState, messageType.Name);
             }
         }
         catch (Exception ex)
         {
             throw new MessageProcessingException(CurrentState, incomingMessage, ex);
         }
+    }
 
-        static string[] ExpectedMessages(State state)
+    private static string[] ExpectedMessages(State state)
+    {
+        if (!expectedMessages.TryGetValue(state, out string[]? expected))
         {
-            return state switch
-            {
-                State.Idle => [nameof(UserInputMessage)],
-                State.ParseInput => [nameof(PromptRequestMessage), nameof(CommandRequestMessage)],
-                State.ExecuteCommand => [nameof(CommandExecutionCompletedMessage), nameof(CommandErrorMessage)],
-                State.Generate => [nameof(ToolInvocationMessage), nameof(GenerationCompletedMessage)],
-                State.InvokeTool => [nameof(ToolInvocationResultMessage), nameof(ToolInvocationErrorMessage)],
-                State.HandleError => [nameof(RetryMessage), nameof(AbortMessage)],
-                State.Panic => [nameof(RebootMessage), nameof(ShutdownMessage)],
-                State.Terminated => [],
-                _ => throw new InvalidOperationException($"Unhandled state: {state}")
-            };
+            throw new InvalidOperationException($"Unhandled state: {state}");
         }
+
+        return expected;
     }
 }
