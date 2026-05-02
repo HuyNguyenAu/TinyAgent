@@ -1,5 +1,4 @@
 using System.Text;
-using TinyAgent.Core.Tools;
 
 namespace TinyAgent.Core.OpenAI;
 

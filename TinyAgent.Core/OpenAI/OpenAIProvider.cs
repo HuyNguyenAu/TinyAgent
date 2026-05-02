@@ -1,7 +1,6 @@
 using OpenAI.Chat;
 using System.ClientModel;
 using System.Runtime.CompilerServices;
-using TinyAgent.Core.Tools;
 
 namespace TinyAgent.Core.OpenAI;
 
