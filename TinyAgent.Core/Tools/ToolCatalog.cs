@@ -6,7 +6,7 @@ public interface IToolCatalog
     ITool[] GetTools();
 }
 
-public class ToolCatalog(IEnumerable<ITool> tools) : IToolCatalog
+public class ToolCatalog(ITool[] tools) : IToolCatalog
 {
     private readonly Dictionary<string, ITool> _tools = tools.ToDictionary(tool => tool.Name);
 

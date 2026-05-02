@@ -89,6 +89,7 @@ class Program
     private static void RunOrchestrator(AgentRunner orchestrator)
     {
         using CancellationTokenSource cancellationTokenSource = new();
+        
         try
         {
             orchestrator.RunAsync(cancellationTokenSource.Token).GetAwaiter().GetResult();
