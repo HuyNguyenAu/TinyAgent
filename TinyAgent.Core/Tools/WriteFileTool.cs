@@ -12,15 +12,16 @@ public class WriteFileTool : ITool
                 out WriteFileArguments? args,
                 out string? errorMessage))
         {
-            return errorMessage!;
+            return errorMessage ?? "Error: Failed to parse arguments.";
         }
 
         if (!ToolHelpers.TryGetRequiredPath(args.Path, out errorMessage))
         {
-            return errorMessage!;
+            return errorMessage ?? "Error: 'path' is required and must be a valid file path." ;
         }
 
         string? directory = Path.GetDirectoryName(args.Path);
+        
         if (!string.IsNullOrEmpty(directory) && !Directory.Exists(directory))
         {
             Directory.CreateDirectory(directory);

@@ -12,12 +12,12 @@ public class ReadFileTool : ITool
                 out ReadFileArguments? args,
                 out string? errorMessage))
         {
-            return errorMessage!;
+            return errorMessage ?? "Error: Failed to parse arguments.";
         }
 
         if (!ToolHelpers.TryGetRequiredPath(args.Path, out errorMessage))
         {
-            return errorMessage!;
+            return errorMessage ?? "Error: 'path' is required and must be a valid file path." ;
         }
 
         if (!File.Exists(args.Path))
