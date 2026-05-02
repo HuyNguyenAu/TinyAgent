@@ -10,23 +10,64 @@ class Program
 {
     static void Main()
     {
-        using ILoggerFactory loggerFactory = LoggerFactory.Create(builder => builder.AddConsole());
-        ChatClient client = new("MODEL_NAME", new ApiKeyCredential("local-no-key-needed"), new OpenAIClientOptions { Endpoint = new Uri("http://127.0.0.1:8080/") });
+        using ILoggerFactory loggerFactory = CreateLoggerFactory();
+        ChatClient client = CreateChatClient();
         HistoryConsumer historyConsumer = new();
+        MessagePublisher messagePublisher = CreateMessagePublisher(historyConsumer);
+
+        string skillsFolder = "C:\\Users\\Kaze\\source\\repos\\TinyAgent\\TinyAgent.Skills";
+        SkillCatalog skillCatalog = CreateSkillCatalog(skillsFolder);
+
+        ToolCatalog toolCatalog = CreateToolCatalog();
+        ISystemPromptService systemPromptService = new SystemPromptService(skillCatalog, toolCatalog);
+
+        StateHandler handler = CreateStateHandler(loggerFactory, client, historyConsumer, toolCatalog, systemPromptService, skillCatalog, messagePublisher);
+        AgentRunner orchestrator = CreateAgentRunner(loggerFactory, handler);
+
+        RunOrchestrator(orchestrator);
+    }
+
+    private static ILoggerFactory CreateLoggerFactory()
+    {
+        return LoggerFactory.Create(builder => builder.AddConsole());
+    }
+
+    private static ChatClient CreateChatClient()
+    {
+        return new("MODEL_NAME", new ApiKeyCredential("local-no-key-needed"), new OpenAIClientOptions
+        {
+            Endpoint = new Uri("http://127.0.0.1:8080/")
+        });
+    }
+
+    private static MessagePublisher CreateMessagePublisher(HistoryConsumer historyConsumer)
+    {
         MessagePublisher messagePublisher = new();
         messagePublisher.Register(new ConsoleConsumer());
         messagePublisher.Register(historyConsumer);
+        return messagePublisher;
+    }
 
-        string skillsFolder = "C:\\Users\\Kaze\\source\\repos\\TinyAgent\\TinyAgent.Skills";
+    private static SkillCatalog CreateSkillCatalog(string skillsFolder)
+    {
+        return new(skillsFolder, new SkillValidator(), new SkillParser());
+    }
 
-        SkillValidator skillValidator = new();
-        SkillParser skillParser = new();
-        SkillCatalog skillCatalog = new(skillsFolder, skillValidator, skillParser);
+    private static ToolCatalog CreateToolCatalog()
+    {
+        return new([new ReadFileTool(), new WriteFileTool()]);
+    }
 
-        ToolCatalog toolCatalog = new([new ReadFileTool(), new WriteFileTool()]);
-        ISystemPromptService systemPromptService = new SystemPromptService(skillCatalog, toolCatalog);
-
-        StateHandler handler = new(
+    private static StateHandler CreateStateHandler(
+        ILoggerFactory loggerFactory,
+        ChatClient client,
+        HistoryConsumer historyConsumer,
+        ToolCatalog toolCatalog,
+        ISystemPromptService systemPromptService,
+        SkillCatalog skillCatalog,
+        MessagePublisher messagePublisher)
+    {
+        return new(
             new InputService(),
             new OpenAIProvider(client, historyConsumer, toolCatalog, systemPromptService),
             skillCatalog,
@@ -34,13 +75,19 @@ class Program
             messagePublisher,
             loggerFactory.CreateLogger<StateHandler>()
         );
+    }
 
-        AgentRunner orchestrator = new(
+    private static AgentRunner CreateAgentRunner(ILoggerFactory loggerFactory, StateHandler handler)
+    {
+        return new(
             new Agent(loggerFactory.CreateLogger<Agent>()),
             handler,
             loggerFactory.CreateLogger<AgentRunner>()
         );
+    }
 
+    private static void RunOrchestrator(AgentRunner orchestrator)
+    {
         using CancellationTokenSource cancellationTokenSource = new();
         try
         {
