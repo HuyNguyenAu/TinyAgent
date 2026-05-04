@@ -1,9 +1,8 @@
 using System.Runtime.CompilerServices;
-using TinyAgent.Core.Tools;
 
 namespace TinyAgent.Core.Runtime.Processors;
 
-internal sealed class InvokeToolStateProcessor(ISkillCatalog skillCatalog, IToolCatalog toolCatalog) : IStateProcessor
+internal sealed class InvokeToolStateProcessor(IToolCatalog toolCatalog) : IStateProcessor
 {
     public async IAsyncEnumerable<IMessage> ProcessAsync(IMessage incomingMessage, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -21,25 +20,19 @@ internal sealed class InvokeToolStateProcessor(ISkillCatalog skillCatalog, ITool
     {
         try
         {
-            return (await InvokeToolOrSkillAsync(toolInvocationMessage, cancellationToken), null);
+            if (toolCatalog.GetTool(toolInvocationMessage.Name) is ITool tool)
+            {
+                string result = await tool.ExecuteAsync(toolInvocationMessage.Arguments, cancellationToken);
+
+                return (result, null);
+            }
+
+            return (string.Empty, $"Tool '{toolInvocationMessage.Name}' not found.");
         }
         catch (Exception ex)
         {
             return (string.Empty, FormatError(ex));
         }
-    }
-
-    private async Task<string> InvokeToolOrSkillAsync(ToolInvocationMessage toolInvocationMessage, CancellationToken cancellationToken)
-    {
-        return toolCatalog.GetTool(toolInvocationMessage.Name) is ITool tool
-            ? await tool.ExecuteAsync(toolInvocationMessage.Arguments, cancellationToken)
-            : ResolveSkillResult(toolInvocationMessage.Name);
-    }
-
-    private string ResolveSkillResult(string skillName)
-    {
-        SkillMessage? skill = skillCatalog.GetSkill(skillName);
-        return skill is null ? $"Skill '{skillName}' not found." : skill.Body ?? string.Empty;
     }
 
     private static string FormatError(Exception exception)

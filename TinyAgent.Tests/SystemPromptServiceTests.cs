@@ -34,7 +34,8 @@ public class SystemPromptServiceTests
         Mock<ISkillCatalog> mockSkillCatalog = new();
         _ = mockSkillCatalog.Setup(service => service.DetectSkills()).Returns(detectedSkills);
 
-        SystemPromptService promptService = new(mockSkillCatalog.Object);
+        Mock<IToolCatalog> mockToolCatalog = new();
+        SystemPromptService promptService = new(mockSkillCatalog.Object, mockToolCatalog.Object);
 
         // Act.
         string prompt = promptService.GetSystemPrompt();
@@ -63,7 +64,8 @@ public class SystemPromptServiceTests
         Mock<ISkillCatalog> mockSkillCatalog = new();
         _ = mockSkillCatalog.Setup(service => service.DetectSkills()).Returns(Array.Empty<SkillMessage>());
 
-        SystemPromptService promptService = new(mockSkillCatalog.Object);
+        Mock<IToolCatalog> mockToolCatalog = new();
+        SystemPromptService promptService = new(mockSkillCatalog.Object, mockToolCatalog.Object);
 
         // Act.
         string prompt = promptService.GetSystemPrompt();

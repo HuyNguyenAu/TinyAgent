@@ -1,6 +1,4 @@
 ﻿using Microsoft.Extensions.Logging;
-using TinyAgent.Core.Runtime.Processors;
-using TinyAgent.Core.Tools;
 
 namespace TinyAgent.Core.Runtime;
 
@@ -49,7 +47,7 @@ internal sealed class StateHandler : IStateHandler
             [State.Idle] = new IdleStateProcessor(inputService),
             [State.ParseInput] = new ParseInputStateProcessor(inputService, messagePublisher),
             [State.Generate] = new GenerateStateProcessor(openAIProvider, messagePublisher),
-            [State.InvokeTool] = new InvokeToolStateProcessor(skillCatalog, toolCatalog),
+            [State.InvokeTool] = new InvokeToolStateProcessor(toolCatalog),
             [State.HandleError] = errorStateHandler
         };
     }

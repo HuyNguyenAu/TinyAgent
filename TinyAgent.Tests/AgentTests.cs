@@ -55,6 +55,8 @@ public class AgentTests
 
     #endregion
 
+    #region Idle State
+
     [Fact]
     public void Trigger_When_From_Idle_State_With_InputMessage_Should_Transition_To_ParseInput()
     {
@@ -77,6 +79,10 @@ public class AgentTests
             }
         }
     }
+
+    #endregion
+
+    #region ParseInput State
 
     [Fact]
     public void Trigger_When_From_ParseInput_State_Should_Transition_To_Generate_On_PromptMessage_Or_To_ExecuteCommand_On_CommandMessage()
@@ -108,6 +114,10 @@ public class AgentTests
         }
     }
 
+    #endregion
+
+    #region ExecuteCommand State
+
     [Fact]
     public void Trigger_When_From_ExecuteCommand_State_Should_Transition_To_Idle_On_CommandCompleted_Or_To_Panic_On_SystemException()
     {
@@ -137,6 +147,10 @@ public class AgentTests
             }
         }
     }
+
+    #endregion
+
+    #region Generate State
 
     [Fact]
     public void Trigger_When_From_Generate_State_Should_Transition_To_InvokeTool_On_ToolCall_Or_To_Idle_On_GenerationCompleted()
@@ -168,6 +182,10 @@ public class AgentTests
         }
     }
 
+    #endregion
+
+    #region InvokeTool State
+
     [Fact]
     public void Trigger_When_From_InvokeTool_State_Should_Transition_To_Generate_On_ToolInvocationResult()
     {
@@ -191,6 +209,10 @@ public class AgentTests
             }
         }
     }
+
+    #endregion
+
+    #region HandleError State
 
     [Fact]
     public void Trigger_When_From_HandleError_State_Should_Transition_To_Generate_On_Retry_Or_To_Idle_On_Abort()
@@ -222,6 +244,10 @@ public class AgentTests
         }
     }
 
+    #endregion
+
+    #region Panic State
+
     [Fact]
     public void Trigger_When_From_Panic_State_Should_Transition_To_Idle_On_Reboot_Or_To_Terminated_On_Shutdown()
     {
@@ -252,6 +278,10 @@ public class AgentTests
         }
     }
 
+    #endregion
+
+    #region Terminated State
+
     [Fact]
     public void Trigger_When_From_Terminated_State_Should_Remain_Terminated()
     {
@@ -269,4 +299,6 @@ public class AgentTests
             Assert.Equal(State.Terminated, agent.CurrentState);
         }
     }
+
+    #endregion
 }

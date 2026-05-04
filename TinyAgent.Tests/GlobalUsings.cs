@@ -4,3 +4,4 @@ global using TinyAgent.Core.Messaging;
 global using TinyAgent.Core.OpenAI;
 global using TinyAgent.Core.Runtime;
 global using TinyAgent.Core.Skills;
+global using TinyAgent.Core.Tools;

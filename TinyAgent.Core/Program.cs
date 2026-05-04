@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using OpenAI;
 using OpenAI.Chat;
 using System.ClientModel;
-using TinyAgent.Core.Tools;
 
 namespace TinyAgent.Core;
 
@@ -18,7 +17,7 @@ class Program
         string skillsFolder = "C:\\Users\\Kaze\\source\\repos\\TinyAgent\\TinyAgent.Skills";
         SkillCatalog skillCatalog = CreateSkillCatalog(skillsFolder);
 
-        ToolCatalog toolCatalog = CreateToolCatalog();
+        ToolCatalog toolCatalog = CreateToolCatalog(skillCatalog);
         ISystemPromptService systemPromptService = new SystemPromptService(skillCatalog, toolCatalog);
 
         StateHandler handler = CreateStateHandler(loggerFactory, client, historyConsumer, toolCatalog, systemPromptService, skillCatalog, messagePublisher);
@@ -53,9 +52,9 @@ class Program
         return new(skillsFolder, new SkillValidator(), new SkillParser());
     }
 
-    private static ToolCatalog CreateToolCatalog()
+    private static ToolCatalog CreateToolCatalog(ISkillCatalog skillCatalog)
     {
-        return new([new ReadFileTool(), new WriteFileTool()]);
+        return new([new ReadFileTool(), new WriteFileTool(), new LoadSkillTool(skillCatalog)]);
     }
 
     private static StateHandler CreateStateHandler(

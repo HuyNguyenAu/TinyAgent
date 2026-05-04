@@ -62,6 +62,11 @@ internal static class OpenAIResponseMapper
 
     private static string GetFinalText(StreamingChatCompletionUpdate update)
     {
+        if (update.ContentUpdate.Count == 0)
+        {
+            return string.Empty;
+        }
+
         return update.ContentUpdate[^1].Text;
     }
 }

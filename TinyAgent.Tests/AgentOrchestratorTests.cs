@@ -78,7 +78,7 @@ public class AgentOrchestratorTests
         Mock<IStateHandler> mockHandler = new();
         Mock<ILogger<AgentRunner>> loggerMock = new();
 
-        CancellationTokenSource cancellationTokenSource = new(0);
+        using CancellationTokenSource cancellationTokenSource = new(0);
         AgentRunner orchestrator = new(mockAgent.Object, mockHandler.Object, loggerMock.Object);
 
         // Act.
