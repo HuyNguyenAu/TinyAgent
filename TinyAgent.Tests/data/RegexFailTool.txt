@@ -1,0 +1,19 @@
+using System;
+using TinyAgent.Core.Tools;
+
+namespace TinyAgent.Tests.data
+{
+    public class RegexFailTool : ITool
+    {
+        public string Name => "RegexFailTool";
+        public string Description => "This tool should fail compilation";
+        public string DisplayName => "Regex Fail Tool";
+        public string GetInvocationMessage(string arguments) => "Failing...";
+
+        public Task<ToolResult> ExecuteAsync(string arguments, CancellationToken cancellationToken)
+        {
+            // Missing semicolon here will cause compilation error
+            return Task.FromResult(new ToolResult(true, "Result"))
+        }
+    }
+}
