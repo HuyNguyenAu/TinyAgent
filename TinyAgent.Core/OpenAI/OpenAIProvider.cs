@@ -71,7 +71,7 @@ internal sealed class OpenAIProvider(ChatClient client, ISessionStore sessionSto
     {
         return update.FinishReason switch
         {
-            ChatFinishReason.ToolCalls => toolCalls.Values.Select(toolCall => (IMessage)toolCall.ToEvent()).Append(new OpenAIGenerationCompleted(GetFinalText(update), "tool_calls")),
+            ChatFinishReason.ToolCalls => [.. toolCalls.Values.Select(toolCall => (IMessage)toolCall.ToEvent()), new OpenAIGenerationCompleted(GetFinalText(update), "tool_calls")],
             ChatFinishReason.Length => [new OpenAIGenerationCompleted(GetFinalText(update), "length")],
             ChatFinishReason.Stop => [new OpenAIGenerationCompleted(GetFinalText(update), "stop")],
             _ => []

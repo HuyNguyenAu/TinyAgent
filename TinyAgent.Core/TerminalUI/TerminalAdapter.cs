@@ -45,6 +45,9 @@ internal sealed class Terminal : ITerminal
             case SessionClearRequested:
                 Console.Clear();
                 break;
+            case ToolsDiscovered toolsDiscovered:
+                WriteColoredLine($"  Loaded tools: {string.Join(", ", toolsDiscovered.ToolNames)}", ConsoleColor.DarkGray);
+                break;
         }
     }
 

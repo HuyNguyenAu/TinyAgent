@@ -37,6 +37,7 @@ public sealed record ShutdownRequested() : IMessage;
 
 #region Tool Events
 
+public sealed record ToolsDiscovered(string[] ToolNames) : IMessage;
 public sealed record ToolExecutionStarted(string Content) : IMessage;
 
 #endregion

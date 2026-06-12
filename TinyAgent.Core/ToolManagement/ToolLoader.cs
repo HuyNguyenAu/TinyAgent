@@ -38,6 +38,7 @@ internal sealed class ToolLoader(ILogger<ToolLoader> logger) : IToolLoader
         Directory.CreateDirectory(compiledDirectoryPath);
 
         string[] toolFilePaths;
+        
         try
         {
             toolFilePaths = Directory.GetFiles(directoryPath, searchPattern);

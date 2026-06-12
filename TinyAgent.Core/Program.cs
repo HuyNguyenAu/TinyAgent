@@ -32,6 +32,9 @@ class Program
             IToolCatalog toolCatalog = host.Services.GetRequiredService<IToolCatalog>();
             await toolCatalog.DiscoverToolsAsync(cancellationTokenSource.Token);
 
+            IPublisher publisher = host.Services.GetRequiredService<IPublisher>();
+            publisher.Publish(new ToolsDiscovered([.. toolCatalog.GetTools().Select(t => t.Name)]));
+
             logger.LogInformation("Starting agent execution...");
             await agentRunner.RunAsync(cancellationTokenSource.Token);
             logger.LogInformation("Agent execution completed.");
